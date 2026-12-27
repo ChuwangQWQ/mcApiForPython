@@ -1,0 +1,1356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PYSCRIPT · FDP 风格三级界面原型</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --accent: #8f7cff;
+            --accent-bright: #b29cff;
+            --accent-2: #63d9ff;
+            --success: #59e2a2;
+            --danger: #ff7185;
+            --text: #f4f3fb;
+            --muted: #9895aa;
+            --faint: #696678;
+            --panel: rgba(17, 17, 25, 0.93);
+            --panel-2: rgba(27, 27, 39, 0.84);
+            --line: rgba(255, 255, 255, 0.075);
+            --line-strong: rgba(255, 255, 255, 0.13);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        body {
+            color: var(--text);
+            font-family: "Segoe UI Variable", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+            background: #0b0d13;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        button {
+            color: inherit;
+        }
+
+        .world,
+        .world::before,
+        .world::after {
+            position: fixed;
+            inset: 0;
+        }
+
+        .world {
+            overflow: hidden;
+            background: #21352e;
+        }
+
+        .world::before {
+            content: "";
+            background:
+                radial-gradient(circle at 70% 20%, rgba(139, 179, 255, 0.85), transparent 24%),
+                linear-gradient(145deg, #5e8975 0 22%, #38594d 22% 42%, #796b51 42% 55%, #243a33 55%);
+            filter: blur(12px) saturate(0.65);
+            transform: scale(1.08);
+        }
+
+        .world::after {
+            content: "";
+            background:
+                radial-gradient(circle at 50% 45%, transparent 12%, rgba(5, 6, 11, 0.78) 82%),
+                linear-gradient(180deg, rgba(5, 7, 12, 0.18), rgba(4, 5, 9, 0.74));
+            backdrop-filter: blur(4px);
+        }
+
+        .stage {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            padding: 24px;
+        }
+
+        .window {
+            display: flex;
+            flex-direction: column;
+            width: min(940px, calc(100vw - 48px));
+            height: min(660px, calc(100vh - 76px));
+            min-height: 490px;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 18% 0%, rgba(143, 124, 255, 0.16), transparent 34%),
+                radial-gradient(circle at 86% 4%, rgba(99, 217, 255, 0.08), transparent 28%),
+                var(--panel);
+            border: 1px solid rgba(255, 255, 255, 0.105);
+            border-radius: 19px;
+            box-shadow:
+                0 32px 90px rgba(0, 0, 0, 0.56),
+                0 8px 26px rgba(0, 0, 0, 0.34),
+                inset 0 1px 0 rgba(255, 255, 255, 0.055);
+            backdrop-filter: blur(30px) saturate(1.25);
+            animation: window-in 320ms cubic-bezier(0.2, 0.75, 0.2, 1) both;
+        }
+
+        @keyframes window-in {
+            from {
+                opacity: 0;
+                transform: translateY(10px) scale(0.988);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .titlebar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 66px;
+            padding: 13px 18px 12px 20px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .brand,
+        .title-actions {
+            display: flex;
+            align-items: center;
+        }
+
+        .brand {
+            min-width: 0;
+            gap: 12px;
+        }
+
+        .brand-mark {
+            display: grid;
+            flex: 0 0 auto;
+            width: 38px;
+            height: 38px;
+            color: #fff;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: -0.08em;
+            background: linear-gradient(145deg, #9b89ff, #6553c9);
+            border: 1px solid rgba(202, 193, 255, 0.45);
+            border-radius: 12px;
+            box-shadow:
+                0 7px 18px rgba(83, 62, 193, 0.3),
+                inset 0 1px 0 rgba(255, 255, 255, 0.22);
+            place-items: center;
+        }
+
+        .brand-copy {
+            min-width: 0;
+        }
+
+        .brand-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+            font-size: 15px;
+            font-weight: 650;
+            letter-spacing: 0.02em;
+        }
+
+        .breadcrumb {
+            margin-top: 3px;
+            color: var(--faint);
+            font-size: 10px;
+        }
+
+        .breadcrumb strong {
+            color: #aaa4c3;
+            font-weight: 550;
+        }
+
+        .title-actions {
+            gap: 8px;
+        }
+
+        .connection {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            height: 31px;
+            padding: 0 10px;
+            color: #b8b4c8;
+            font-size: 10px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid var(--line);
+            border-radius: 9px;
+        }
+
+        .connection-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--success);
+            border-radius: 50%;
+            box-shadow: 0 0 0 4px rgba(89, 226, 162, 0.09);
+        }
+
+        .connection code {
+            color: #dedbea;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 9px;
+        }
+
+        .icon-button {
+            display: grid;
+            width: 31px;
+            height: 31px;
+            padding: 0;
+            color: #a9a5ba;
+            cursor: pointer;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 9px;
+            place-items: center;
+            transition: 150ms ease;
+        }
+
+        .icon-button:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.06);
+            border-color: var(--line);
+        }
+
+        .workspace {
+            display: grid;
+            flex: 1 1 auto;
+            grid-template-columns: 188px minmax(0, 1fr);
+            min-height: 0;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            padding: 16px 11px 12px;
+            background: rgba(9, 9, 15, 0.23);
+            border-right: 1px solid var(--line);
+        }
+
+        .folder-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .folder-item {
+            position: relative;
+            display: grid;
+            grid-template-columns: 17px minmax(0, 1fr) auto;
+            align-items: center;
+            width: 100%;
+            min-height: 40px;
+            padding: 6px 9px;
+            color: #aaa6ba;
+            text-align: left;
+            cursor: pointer;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 9px;
+            transition: 140ms ease;
+        }
+
+        .folder-item:hover {
+            color: #e1deeb;
+            background: rgba(255, 255, 255, 0.035);
+        }
+
+        .folder-item.is-active {
+            color: #fff;
+            background:
+                linear-gradient(90deg, rgba(143, 124, 255, 0.2), rgba(143, 124, 255, 0.055)),
+                rgba(255, 255, 255, 0.025);
+            border-color: rgba(143, 124, 255, 0.25);
+        }
+
+        .folder-item.is-active::before {
+            position: absolute;
+            top: 9px;
+            bottom: 9px;
+            left: 0;
+            width: 2px;
+            content: "";
+            background: var(--accent-bright);
+            border-radius: 0 3px 3px 0;
+            box-shadow: 0 0 10px rgba(178, 156, 255, 0.62);
+        }
+
+        .folder-item svg {
+            width: 14px;
+            height: 14px;
+            color: #77738a;
+        }
+
+        .folder-item.is-active svg {
+            color: var(--accent-bright);
+        }
+
+        .folder-name {
+            min-width: 0;
+            overflow: hidden;
+            font-size: 11px;
+            font-weight: 560;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .folder-count {
+            min-width: 20px;
+            padding: 2px 5px;
+            color: #77738a;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 8px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.035);
+            border-radius: 5px;
+        }
+
+        .folder-item.is-active .folder-count {
+            color: #c9c1ff;
+            background: rgba(143, 124, 255, 0.12);
+        }
+
+        .main {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        .folder-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 70px;
+            padding: 13px 22px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .folder-title {
+            min-width: 0;
+        }
+
+        .folder-title h2 {
+            margin: 0;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 15px;
+            font-weight: 620;
+        }
+
+        .script-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            padding: 13px 14px 16px;
+            overflow: auto;
+            scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+            scrollbar-width: thin;
+        }
+
+        .folder-section[hidden] {
+            display: none;
+        }
+
+        .script-card {
+            margin-bottom: 9px;
+            overflow: hidden;
+            background: var(--panel-2);
+            border: 1px solid rgba(255, 255, 255, 0.045);
+            border-radius: 12px;
+            transition:
+                border-color 150ms ease,
+                background 150ms ease,
+                box-shadow 150ms ease;
+        }
+
+        .script-card:hover {
+            background: rgba(31, 31, 45, 0.9);
+            border-color: rgba(255, 255, 255, 0.09);
+        }
+
+        .script-card.is-expanded {
+            background:
+                linear-gradient(180deg, rgba(143, 124, 255, 0.055), transparent 35%),
+                rgba(23, 22, 34, 0.94);
+            border-color: rgba(143, 124, 255, 0.3);
+            box-shadow:
+                0 10px 28px rgba(0, 0, 0, 0.18),
+                inset 0 1px 0 rgba(255, 255, 255, 0.035);
+        }
+
+        .script-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 76px 44px;
+            align-items: center;
+            min-height: 60px;
+            padding: 9px 14px;
+        }
+
+        .script-main {
+            min-width: 0;
+            padding-right: 12px;
+        }
+
+        .script-name {
+            display: flex;
+            align-items: baseline;
+            min-width: 0;
+            gap: 5px;
+        }
+
+        .script-name strong {
+            overflow: hidden;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 11px;
+            font-weight: 580;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .script-name span {
+            color: var(--faint);
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 8px;
+        }
+
+        .script-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 5px;
+            color: var(--faint);
+            font-size: 9px;
+        }
+
+        .param-count {
+            padding: 2px 5px;
+            color: #b6a8ff;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 8px;
+            background: rgba(143, 124, 255, 0.1);
+            border: 1px solid rgba(143, 124, 255, 0.14);
+            border-radius: 4px;
+        }
+
+        .script-status {
+            display: inline-flex;
+            align-items: center;
+            width: fit-content;
+            gap: 5px;
+            padding: 4px 8px;
+            color: var(--muted);
+            font-size: 9px;
+            background: rgba(255, 255, 255, 0.035);
+            border-radius: 999px;
+        }
+
+        .script-status i {
+            width: 5px;
+            height: 5px;
+            background: #656277;
+            border-radius: 50%;
+        }
+
+        .script-card.is-running .script-status {
+            color: #a9efca;
+            background: rgba(89, 226, 162, 0.11);
+        }
+
+        .script-card.is-running .script-status i {
+            background: var(--success);
+            box-shadow: 0 0 0 3px rgba(89, 226, 162, 0.08);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-flex;
+            justify-self: end;
+            cursor: pointer;
+        }
+
+        .switch input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .switch-track {
+            position: relative;
+            width: 42px;
+            height: 23px;
+            background: #292938;
+            border: 1px solid var(--line-strong);
+            border-radius: 999px;
+            transition: 170ms ease;
+        }
+
+        .switch-thumb {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 15px;
+            height: 15px;
+            background: #aaa7b9;
+            border-radius: 50%;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.34);
+            transition: 170ms cubic-bezier(0.2, 0.7, 0.2, 1);
+        }
+
+        .switch input:checked + .switch-track {
+            background: linear-gradient(135deg, #9d89ff, #6b62d5);
+            border-color: rgba(202, 193, 255, 0.35);
+            box-shadow: 0 0 0 3px rgba(143, 124, 255, 0.09);
+        }
+
+        .switch input:checked + .switch-track .switch-thumb {
+            left: 21px;
+            background: #fff;
+        }
+
+        .script-params {
+            padding: 0 13px 13px;
+            border-top: 1px solid rgba(143, 124, 255, 0.13);
+        }
+
+        .script-params[hidden] {
+            display: none;
+        }
+
+        .params-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 37px;
+            padding: 4px 2px 1px;
+            color: #b7b1ca;
+            font-size: 9px;
+        }
+
+        .params-heading span {
+            color: var(--faint);
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 8px;
+        }
+
+        .param-row {
+            display: grid;
+            grid-template-columns: minmax(140px, 0.85fr) minmax(230px, 1.45fr);
+            align-items: center;
+            min-height: 55px;
+            margin-top: 6px;
+            padding: 8px 10px 8px 12px;
+            background: rgba(10, 10, 17, 0.36);
+            border: 1px solid rgba(255, 255, 255, 0.045);
+            border-radius: 9px;
+        }
+
+        .param-info {
+            min-width: 0;
+            padding-right: 12px;
+        }
+
+        .param-name {
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 10px;
+            font-weight: 560;
+        }
+
+        .param-meta {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 4px;
+            color: var(--faint);
+            font-size: 8px;
+            white-space: nowrap;
+        }
+
+        .type-tag {
+            padding: 1px 4px;
+            color: #b6a8ff;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 7px;
+            background: rgba(143, 124, 255, 0.1);
+            border: 1px solid rgba(143, 124, 255, 0.14);
+            border-radius: 4px;
+        }
+
+        .param-control {
+            min-width: 0;
+        }
+
+        .slider-row {
+            display: grid;
+            grid-template-columns: 31px minmax(0, 1fr) 42px;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .range-limit {
+            color: var(--faint);
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 7px;
+            text-align: center;
+        }
+
+        .slider {
+            --progress: 45%;
+            display: flex;
+            align-items: center;
+            height: 23px;
+        }
+
+        .slider input {
+            width: 100%;
+            height: 23px;
+            margin: 0;
+            cursor: pointer;
+            appearance: none;
+            background: transparent;
+        }
+
+        .slider input::-webkit-slider-runnable-track {
+            height: 4px;
+            background:
+                linear-gradient(90deg, var(--accent-bright) 0 var(--progress),
+                    rgba(255, 255, 255, 0.105) var(--progress) 100%);
+            border-radius: 999px;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+        }
+
+        .slider input::-webkit-slider-thumb {
+            width: 13px;
+            height: 13px;
+            margin-top: -4.5px;
+            appearance: none;
+            background: #f7f4ff;
+            border: 3px solid var(--accent);
+            border-radius: 50%;
+            box-shadow:
+                0 0 0 4px rgba(143, 124, 255, 0.1),
+                0 2px 7px rgba(0, 0, 0, 0.42);
+        }
+
+        .slider input::-moz-range-track {
+            height: 4px;
+            background: rgba(255, 255, 255, 0.105);
+            border-radius: 999px;
+        }
+
+        .slider input::-moz-range-progress {
+            height: 4px;
+            background: var(--accent-bright);
+            border-radius: 999px;
+        }
+
+        .slider input::-moz-range-thumb {
+            width: 10px;
+            height: 10px;
+            background: #f7f4ff;
+            border: 3px solid var(--accent);
+            border-radius: 50%;
+        }
+
+        .value-box {
+            display: grid;
+            height: 25px;
+            color: #e7e2ff;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 9px;
+            background: rgba(143, 124, 255, 0.095);
+            border: 1px solid rgba(143, 124, 255, 0.18);
+            border-radius: 7px;
+            place-items: center;
+        }
+
+        .text-input {
+            width: 100%;
+            height: 31px;
+            padding: 0 10px;
+            color: var(--text);
+            outline: none;
+            background: rgba(8, 8, 14, 0.48);
+            border: 1px solid var(--line-strong);
+            border-radius: 8px;
+            transition: 140ms ease;
+        }
+
+        .text-input:focus {
+            border-color: rgba(143, 124, 255, 0.68);
+            box-shadow: 0 0 0 3px rgba(143, 124, 255, 0.1);
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            height: 31px;
+        }
+
+        .keybind-button {
+            display: inline-grid;
+            min-width: 54px;
+            height: 32px;
+            padding: 0 8px;
+            cursor: pointer;
+            background: rgba(8, 8, 14, 0.48);
+            border: 1px solid var(--line-strong);
+            border-radius: 8px;
+            place-items: center;
+            transition: 140ms ease;
+        }
+
+        .keybind-button:hover {
+            border-color: rgba(143, 124, 255, 0.62);
+            box-shadow: 0 0 0 3px rgba(143, 124, 255, 0.09);
+        }
+
+        .keybind-button.is-listening {
+            border-color: rgba(178, 156, 255, 0.8);
+            background: rgba(143, 124, 255, 0.13);
+            box-shadow:
+                0 0 0 3px rgba(143, 124, 255, 0.1),
+                0 0 18px rgba(143, 124, 255, 0.12);
+        }
+
+        .keybind-button kbd {
+            color: #f1ecff;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 9px;
+            font-weight: 650;
+        }
+
+        .keybind-button.is-listening kbd {
+            color: #fff;
+            letter-spacing: 0.13em;
+        }
+
+        .toast {
+            position: fixed;
+            z-index: 5;
+            bottom: 23px;
+            left: 50%;
+            padding: 9px 13px;
+            color: #ebe7ff;
+            font-size: 10px;
+            background: rgba(19, 18, 29, 0.96);
+            border: 1px solid rgba(168, 151, 255, 0.23);
+            border-radius: 9px;
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+            opacity: 0;
+            pointer-events: none;
+            transform: translate(-50%, 7px);
+            transition: 170ms ease;
+        }
+
+        .toast.is-visible {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        @media (max-width: 760px) {
+            .workspace {
+                grid-template-columns: 150px minmax(0, 1fr);
+            }
+
+            .connection span {
+                display: none;
+            }
+
+        }
+
+        @media (max-width: 590px) {
+            .workspace {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                display: none;
+            }
+
+            .param-row {
+                grid-template-columns: 1fr;
+                gap: 7px;
+            }
+
+            .param-info {
+                padding-right: 0;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="world" aria-hidden="true"></div>
+
+    <main class="stage">
+        <section class="window" role="dialog" aria-modal="true" aria-labelledby="window-title">
+            <header class="titlebar">
+                <div class="brand">
+                    <div class="brand-mark" aria-hidden="true">P/</div>
+                    <div class="brand-copy">
+                        <h1 class="brand-title" id="window-title">
+                            PYSCRIPT
+                        </h1>
+                        <div class="breadcrumb">pyscript / <strong id="breadcrumbFolder">automation</strong></div>
+                    </div>
+                </div>
+
+                <div class="title-actions">
+                    <div class="connection" title="本地 Bridge 服务已连接">
+                        <span class="connection-dot"></span>
+                        <span>本地节点</span>
+                        <code>127.0.0.1:21217</code>
+                    </div>
+                    <button class="icon-button" id="closeButton" type="button" aria-label="关闭窗口">
+                        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+                            <path d="M3.2 3.2 12.8 12.8M12.8 3.2 3.2 12.8"
+                                  stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <div class="workspace">
+                <aside class="sidebar">
+                    <nav class="folder-nav" aria-label="脚本分类">
+                        <button class="folder-item is-active" data-folder="automation" type="button">
+                            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M1.8 4.3c0-.7.5-1.2 1.2-1.2h3l1.2 1.4h6.8c.7 0 1.2.5 1.2 1.2v6c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2v-7.4Z"
+                                      stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/>
+                            </svg>
+                            <span class="folder-name">automation</span>
+                            <span class="folder-count">3</span>
+                        </button>
+                        <button class="folder-item" data-folder="combat" type="button">
+                            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M1.8 4.3c0-.7.5-1.2 1.2-1.2h3l1.2 1.4h6.8c.7 0 1.2.5 1.2 1.2v6c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2v-7.4Z"
+                                      stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/>
+                            </svg>
+                            <span class="folder-name">combat</span>
+                            <span class="folder-count">2</span>
+                        </button>
+                        <button class="folder-item" data-folder="movement" type="button">
+                            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M1.8 4.3c0-.7.5-1.2 1.2-1.2h3l1.2 1.4h6.8c.7 0 1.2.5 1.2 1.2v6c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2v-7.4Z"
+                                      stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/>
+                            </svg>
+                            <span class="folder-name">movement</span>
+                            <span class="folder-count">2</span>
+                        </button>
+                        <button class="folder-item" data-folder="utility" type="button">
+                            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M1.8 4.3c0-.7.5-1.2 1.2-1.2h3l1.2 1.4h6.8c.7 0 1.2.5 1.2 1.2v6c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2v-7.4Z"
+                                      stroke="currentColor" stroke-width="1.15" stroke-linejoin="round"/>
+                            </svg>
+                            <span class="folder-name">utility</span>
+                            <span class="folder-count">2</span>
+                        </button>
+                    </nav>
+                </aside>
+
+                <section class="main">
+                    <header class="folder-header">
+                        <div class="folder-title">
+                            <h2 id="folderTitle">automation/</h2>
+                        </div>
+                    </header>
+
+                    <div class="script-scroll">
+                        <section class="folder-section" data-folder-section="automation">
+                            <article class="script-card is-running" data-has-params="true">
+                                <div class="script-row">
+                                    <div class="script-main">
+                                        <div class="script-name"><strong>_param_test</strong><span>.py</span></div>
+                                        <div class="script-meta"><span class="param-count">5 参数</span></div>
+                                    </div>
+                                    <div class="script-status"><i></i><span>运行中</span></div>
+                                    <label class="switch" aria-label="启用 _param_test">
+                                        <input type="checkbox" checked>
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                    </label>
+                                </div>
+
+                                <div class="script-params" hidden>
+                                    <div class="params-heading">
+                                        <strong>参数设置</strong>
+                                    </div>
+
+                                    <div class="param-row" data-default="2.5" data-param="speed">
+                                        <div class="param-info">
+                                            <div class="param-name">speed</div>
+                                            <div class="param-meta">
+                                                <span class="type-tag">float</span>0.1 – 5.0 · 步长 0.1
+                                            </div>
+                                        </div>
+                                        <div class="param-control">
+                                            <div class="slider-row">
+                                                <span class="range-limit">0.1</span>
+                                                <label class="slider" style="--progress: 49%;">
+                                                    <input type="range" min="0.1" max="5" step="0.1" value="2.5"
+                                                           aria-label="speed">
+                                                </label>
+                                                <output class="value-box">2.5</output>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="param-row" data-default="true" data-param="enabled">
+                                        <div class="param-info">
+                                            <div class="param-name">enabled</div>
+                                            <div class="param-meta"><span class="type-tag">bool</span>布尔开关</div>
+                                        </div>
+                                        <div class="param-control">
+                                            <div class="toggle-row">
+                                                <label class="switch" aria-label="enabled">
+                                                    <input type="checkbox" checked>
+                                                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="param-row" data-default="default" data-param="name">
+                                        <div class="param-info">
+                                            <div class="param-name">name</div>
+                                            <div class="param-meta"><span class="type-tag">string</span>最多 32 个字符</div>
+                                        </div>
+                                        <div class="param-control">
+                                            <input class="text-input" type="text" value="default" maxlength="32"
+                                                   aria-label="name">
+                                        </div>
+                                    </div>
+
+                                    <div class="param-row" data-default="50" data-param="count">
+                                        <div class="param-info">
+                                            <div class="param-name">count</div>
+                                            <div class="param-meta"><span class="type-tag">int</span>1 – 100</div>
+                                        </div>
+                                        <div class="param-control">
+                                            <div class="slider-row">
+                                                <span class="range-limit">1</span>
+                                                <label class="slider" style="--progress: 49%;">
+                                                    <input type="range" min="1" max="100" step="1" value="50"
+                                                           aria-label="count">
+                                                </label>
+                                                <output class="value-box">50</output>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="param-row" data-default="J" data-param="hotkey">
+                                        <div class="param-info">
+                                            <div class="param-name">hotkey</div>
+                                            <div class="param-meta"><span class="type-tag">key</span>键盘 / 鼠标绑定</div>
+                                        </div>
+                                        <div class="param-control">
+                                            <button class="keybind-button" type="button"
+                                                    data-default="J" aria-label="hotkey 按键绑定">
+                                                <kbd>J</kbd>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+
+                            <article class="script-card" data-has-params="true">
+                                <div class="script-row">
+                                    <div class="script-main">
+                                        <div class="script-name"><strong>_echo_test</strong><span>.py</span></div>
+                                        <div class="script-meta"><span class="param-count">2 参数</span></div>
+                                    </div>
+                                    <div class="script-status"><i></i><span>已关闭</span></div>
+                                    <label class="switch" aria-label="启用 _echo_test">
+                                        <input type="checkbox">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                    </label>
+                                </div>
+                                <div class="script-params" hidden>
+                                    <div class="params-heading">
+                                        <strong>参数设置</strong>
+                                    </div>
+                                    <div class="param-row" data-default="true" data-param="verbose">
+                                        <div class="param-info">
+                                            <div class="param-name">verbose</div>
+                                            <div class="param-meta"><span class="type-tag">bool</span>输出详细日志</div>
+                                        </div>
+                                        <div class="param-control">
+                                            <div class="toggle-row">
+                                                <label class="switch" aria-label="verbose">
+                                                    <input type="checkbox" checked>
+                                                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="param-row" data-default="1.0" data-param="timeout">
+                                        <div class="param-info">
+                                            <div class="param-name">timeout</div>
+                                            <div class="param-meta"><span class="type-tag">float</span>0.5 – 5.0</div>
+                                        </div>
+                                        <div class="param-control">
+                                            <div class="slider-row">
+                                                <span class="range-limit">0.5</span>
+                                                <label class="slider">
+                                                    <input type="range" min="0.5" max="5" step="0.1" value="1"
+                                                           aria-label="timeout">
+                                                </label>
+                                                <output class="value-box">1.0</output>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+
+                            <article class="script-card" data-has-params="false">
+                                <div class="script-row">
+                                    <div class="script-main">
+                                        <div class="script-name"><strong>_chat_test</strong><span>.py</span></div>
+                                    </div>
+                                    <div class="script-status"><i></i><span>已关闭</span></div>
+                                    <label class="switch" aria-label="启用 _chat_test">
+                                        <input type="checkbox">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                    </label>
+                                </div>
+                            </article>
+                        </section>
+
+                        <section class="folder-section" data-folder-section="combat" hidden>
+                            <article class="script-card" data-has-params="true">
+                                <div class="script-row">
+                                    <div class="script-main">
+                                        <div class="script-name"><strong>target_assist</strong><span>.py</span></div>
+                                        <div class="script-meta"><span class="param-count">3 参数</span></div>
+                                    </div>
+                                    <div class="script-status"><i></i><span>已关闭</span></div>
+                                    <label class="switch" aria-label="启用 target_assist">
+                                        <input type="checkbox">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                    </label>
+                                </div>
+                                <div class="script-params" hidden>
+                                    <div class="params-heading"><strong>参数设置</strong></div>
+                                    <div class="param-row" data-default="4.5" data-param="range">
+                                        <div class="param-info">
+                                            <div class="param-name">range</div>
+                                            <div class="param-meta"><span class="type-tag">float</span>1.0 – 8.0</div>
+                                        </div>
+                                        <div class="param-control">
+                                            <div class="slider-row">
+                                                <span class="range-limit">1.0</span>
+                                                <label class="slider">
+                                                    <input type="range" min="1" max="8" step="0.1" value="4.5"
+                                                           aria-label="range">
+                                                </label>
+                                                <output class="value-box">4.5</output>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                            <article class="script-card" data-has-params="false">
+                                <div class="script-row">
+                                    <div class="script-main">
+                                        <div class="script-name"><strong>reach_circle</strong><span>.py</span></div>
+                                    </div>
+                                    <div class="script-status"><i></i><span>已关闭</span></div>
+                                    <label class="switch" aria-label="启用 reach_circle">
+                                        <input type="checkbox">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                    </label>
+                                </div>
+                            </article>
+                        </section>
+
+                        <section class="folder-section" data-folder-section="movement" hidden>
+                            <article class="script-card" data-has-params="true">
+                                <div class="script-row">
+                                    <div class="script-main">
+                                        <div class="script-name"><strong>path_walker</strong><span>.py</span></div>
+                                        <div class="script-meta"><span class="param-count">2 参数</span></div>
+                                    </div>
+                                    <div class="script-status"><i></i><span>已关闭</span></div>
+                                    <label class="switch" aria-label="启用 path_walker">
+                                        <input type="checkbox">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                    </label>
+                                </div>
+                                <div class="script-params" hidden>
+                                    <div class="params-heading"><strong>参数设置</strong></div>
+                                    <div class="param-row" data-default="12" data-param="speed">
+                                        <div class="param-info">
+                                            <div class="param-name">speed</div>
+                                            <div class="param-meta"><span class="type-tag">int</span>1 – 20</div>
+                                        </div>
+                                        <div class="param-control">
+                                            <div class="slider-row">
+                                                <span class="range-limit">1</span>
+                                                <label class="slider">
+                                                    <input type="range" min="1" max="20" step="1" value="12"
+                                                           aria-label="speed">
+                                                </label>
+                                                <output class="value-box">12</output>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                            <article class="script-card" data-has-params="false">
+                                <div class="script-row">
+                                    <div class="script-main">
+                                        <div class="script-name"><strong>_input_test</strong><span>.py</span></div>
+                                    </div>
+                                    <div class="script-status"><i></i><span>已关闭</span></div>
+                                    <label class="switch" aria-label="启用 _input_test">
+                                        <input type="checkbox">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                    </label>
+                                </div>
+                            </article>
+                        </section>
+
+                        <section class="folder-section" data-folder-section="utility" hidden>
+                            <article class="script-card" data-has-params="true">
+                                <div class="script-row">
+                                    <div class="script-main">
+                                        <div class="script-name"><strong>inventory_sort</strong><span>.py</span></div>
+                                        <div class="script-meta"><span class="param-count">2 参数</span></div>
+                                    </div>
+                                    <div class="script-status"><i></i><span>已关闭</span></div>
+                                    <label class="switch" aria-label="启用 inventory_sort">
+                                        <input type="checkbox">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                    </label>
+                                </div>
+                                <div class="script-params" hidden>
+                                    <div class="params-heading"><strong>参数设置</strong></div>
+                                    <div class="param-row" data-default="false" data-param="shuffle">
+                                        <div class="param-info">
+                                            <div class="param-name">shuffle</div>
+                                            <div class="param-meta"><span class="type-tag">bool</span>随机排序</div>
+                                        </div>
+                                        <div class="param-control">
+                                            <div class="toggle-row">
+                                                <label class="switch" aria-label="shuffle">
+                                                    <input type="checkbox">
+                                                    <span class="switch-track"><span class="switch-thumb"></span></span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                            <article class="script-card" data-has-params="false">
+                                <div class="script-row">
+                                    <div class="script-main">
+                                        <div class="script-name"><strong>_state_test</strong><span>.py</span></div>
+                                    </div>
+                                    <div class="script-status"><i></i><span>已关闭</span></div>
+                                    <label class="switch" aria-label="启用 _state_test">
+                                        <input type="checkbox">
+                                        <span class="switch-track"><span class="switch-thumb"></span></span>
+                                    </label>
+                                </div>
+                            </article>
+                        </section>
+                    </div>
+                </section>
+            </div>
+
+        </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+        const toast = document.querySelector("#toast");
+        const folderTitle = document.querySelector("#folderTitle");
+        const breadcrumbFolder = document.querySelector("#breadcrumbFolder");
+        let toastTimer;
+        let listeningButton = null;
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add("is-visible");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 1800);
+        }
+
+        function updateSlider(input) {
+            const min = Number(input.min);
+            const max = Number(input.max);
+            const value = Number(input.value);
+            const progress = ((value - min) / (max - min)) * 100;
+            const row = input.closest(".param-row");
+            const slider = row.querySelector(".slider");
+            const output = row.querySelector(".value-box");
+            slider.style.setProperty("--progress", `${Math.max(0, Math.min(100, progress))}%`);
+            output.textContent = input.step.includes(".") ? value.toFixed(1) : String(value);
+        }
+
+        document.querySelectorAll('.slider input[type="range"]').forEach((input) => {
+            updateSlider(input);
+            input.addEventListener("input", () => updateSlider(input));
+        });
+
+        document.querySelectorAll(".folder-item").forEach((button) => {
+            button.addEventListener("click", () => {
+                const folder = button.dataset.folder;
+                document.querySelectorAll(".folder-item").forEach((item) => {
+                    item.classList.toggle("is-active", item === button);
+                });
+                document.querySelectorAll(".folder-section").forEach((section) => {
+                    section.hidden = section.dataset.folderSection !== folder;
+                });
+                folderTitle.textContent = `${folder}/`;
+                breadcrumbFolder.textContent = folder;
+            });
+        });
+
+        function setExpanded(card, expanded) {
+            const panel = card.querySelector(".script-params");
+            if (!panel) {
+                return;
+            }
+            card.classList.toggle("is-expanded", expanded);
+            panel.hidden = !expanded;
+        }
+
+        document.querySelectorAll(".script-card").forEach((card) => {
+            card.addEventListener("contextmenu", (event) => {
+                event.preventDefault();
+                if (card.dataset.hasParams !== "true") {
+                    showToast("该脚本没有声明可编辑参数");
+                    return;
+                }
+                const expanded = !card.classList.contains("is-expanded");
+                setExpanded(card, expanded);
+            });
+        });
+
+        document.querySelectorAll(".script-card .switch input").forEach((input) => {
+            input.addEventListener("change", () => {
+                const card = input.closest(".script-card");
+                const status = card.querySelector(".script-status span");
+                card.classList.toggle("is-running", input.checked);
+                status.textContent = input.checked ? "运行中" : "已关闭";
+                const name = card.querySelector(".script-name strong").textContent;
+                showToast(input.checked ? `${name} 已启动（原型演示）` : `${name} 已关闭（原型演示）`);
+            });
+        });
+
+        function keyLabel(event) {
+            const aliases = {
+                " ": "SPACE",
+                "Control": "CTRL",
+                "Shift": "SHIFT",
+                "Alt": "ALT",
+                "Meta": "WIN",
+                "ArrowUp": "↑",
+                "ArrowDown": "↓",
+                "ArrowLeft": "←",
+                "ArrowRight": "→"
+            };
+            if (aliases[event.key]) {
+                return aliases[event.key];
+            }
+            return event.key.length === 1 ? event.key.toUpperCase() : event.key.toUpperCase();
+        }
+
+        function mouseLabel(button) {
+            return ({
+                0: "左键",
+                1: "中键",
+                2: "右键",
+                3: "侧键 1",
+                4: "侧键 2"
+            })[button] || `鼠标 ${button + 1}`;
+        }
+
+        function finishListening(label) {
+            if (!listeningButton) {
+                return;
+            }
+            const button = listeningButton;
+            listeningButton = null;
+            button.classList.remove("is-listening");
+            button.querySelector("kbd").textContent = label;
+            showToast(`按键绑定已设为 ${label}（原型演示）`);
+        }
+
+        document.querySelectorAll(".keybind-button").forEach((button) => {
+            button.addEventListener("click", () => {
+                if (listeningButton) {
+                    finishListening(listeningButton.querySelector("kbd").textContent);
+                }
+                listeningButton = button;
+                button.classList.add("is-listening");
+                button.querySelector("kbd").textContent = "...";
+            });
+        });
+
+        window.addEventListener("keydown", (event) => {
+            if (!listeningButton) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            finishListening(keyLabel(event));
+        }, true);
+
+        window.addEventListener("mousedown", (event) => {
+            if (!listeningButton) {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+            finishListening(mouseLabel(event.button));
+        }, true);
+
+        document.querySelector("#closeButton").addEventListener("click", () => {
+            showToast("返回脚本控制台");
+        });
+
+        if (location.hash === "#expanded") {
+            const firstExpandable = document.querySelector('[data-folder-section]:not([hidden]) .script-card[data-has-params="true"]');
+            if (firstExpandable) {
+                setExpanded(firstExpandable, true);
+            }
+        }
+    </script>
+</body>
+</html>

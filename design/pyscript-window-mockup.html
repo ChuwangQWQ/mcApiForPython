@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PYSCRIPT 脚本控制台 · 界面原型</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --window-width: 880px;
+            --window-height: 610px;
+            --surface: rgba(15, 20, 29, 0.94);
+            --surface-raised: rgba(24, 31, 43, 0.86);
+            --surface-hover: rgba(31, 41, 56, 0.94);
+            --line: rgba(255, 255, 255, 0.085);
+            --line-strong: rgba(255, 255, 255, 0.14);
+            --text: #edf5fb;
+            --muted: #8291a3;
+            --faint: #5d6b7b;
+            --accent: #6dc8ff;
+            --accent-bright: #98dcff;
+            --accent-soft: rgba(109, 200, 255, 0.14);
+            --green: #55d99a;
+            --green-soft: rgba(85, 217, 154, 0.14);
+            --amber: #f1bd64;
+            --amber-soft: rgba(241, 189, 100, 0.14);
+            --red: #ff7c86;
+            --radius-lg: 20px;
+            --radius-md: 13px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI",
+                "Microsoft YaHei", sans-serif;
+            color: var(--text);
+            background: #111820;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        button {
+            color: inherit;
+        }
+
+        .scene,
+        .scene::before,
+        .scene::after,
+        .scrim {
+            position: fixed;
+            inset: 0;
+        }
+
+        .scene {
+            overflow: hidden;
+            background: #23372e;
+        }
+
+        .scene::before {
+            content: "";
+            background:
+                radial-gradient(circle at 72% 24%, rgba(151, 211, 255, 0.88) 0 5%, transparent 24%),
+                linear-gradient(155deg, #709985 0 18%, #486a5b 18% 31%, #7d7055 31% 44%, #263e36 44% 100%);
+            filter: blur(11px) saturate(0.72);
+            transform: scale(1.07);
+        }
+
+        .scene::after {
+            content: "";
+            background:
+                linear-gradient(90deg, transparent 0 11%, rgba(20, 28, 27, 0.34) 11% 22%, transparent 22% 63%,
+                    rgba(15, 24, 25, 0.28) 63% 75%, transparent 75%),
+                linear-gradient(0deg, rgba(11, 18, 24, 0.38), transparent 52%);
+            mix-blend-mode: multiply;
+        }
+
+        .scrim {
+            background:
+                radial-gradient(circle at 50% 44%, rgba(8, 13, 20, 0.15), rgba(5, 9, 14, 0.74) 76%),
+                rgba(5, 9, 13, 0.24);
+            backdrop-filter: blur(2px);
+        }
+
+        .stage {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            padding: 24px;
+        }
+
+        .window {
+            display: flex;
+            flex-direction: column;
+            width: min(var(--window-width), calc(100vw - 48px));
+            height: min(var(--window-height), calc(100vh - 76px));
+            min-height: 430px;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at 8% 0%, rgba(94, 170, 222, 0.1), transparent 32%),
+                var(--surface);
+            border: 1px solid rgba(255, 255, 255, 0.11);
+            border-radius: var(--radius-lg);
+            box-shadow:
+                0 34px 90px rgba(0, 0, 0, 0.52),
+                0 8px 28px rgba(0, 0, 0, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.055);
+            backdrop-filter: blur(28px) saturate(1.2);
+            animation: window-in 360ms cubic-bezier(0.2, 0.72, 0.2, 1) both;
+        }
+
+        @keyframes window-in {
+            from {
+                opacity: 0;
+                transform: translateY(12px) scale(0.985);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .titlebar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 78px;
+            padding: 17px 22px 16px 24px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            min-width: 0;
+            gap: 13px;
+        }
+
+        .brand-mark {
+            display: grid;
+            flex: 0 0 auto;
+            width: 43px;
+            height: 43px;
+            place-items: center;
+            color: #dff5ff;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: -0.06em;
+            background:
+                linear-gradient(145deg, rgba(109, 200, 255, 0.32), rgba(88, 115, 218, 0.12)),
+                rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(109, 200, 255, 0.34);
+            border-radius: 13px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+
+        .brand-copy {
+            min-width: 0;
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 620;
+            letter-spacing: 0.01em;
+        }
+
+        .brand-kicker {
+            margin-top: 3px;
+            color: var(--muted);
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 10px;
+            letter-spacing: 0.14em;
+        }
+
+        .window-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .connection {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 34px;
+            padding: 0 11px;
+            color: #b9c6d4;
+            font-size: 12px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+        }
+
+        .connection-dot {
+            width: 7px;
+            height: 7px;
+            background: var(--green);
+            border-radius: 50%;
+            box-shadow: 0 0 0 4px rgba(85, 217, 154, 0.09);
+        }
+
+        .connection code {
+            color: #dce8f1;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 11px;
+        }
+
+        .icon-button {
+            display: grid;
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            cursor: pointer;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            place-items: center;
+            transition: 150ms ease;
+        }
+
+        .icon-button:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.065);
+            border-color: var(--line);
+        }
+
+        .icon-button svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .overview {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            padding: 15px 24px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .summary {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .summary strong {
+            color: var(--text);
+            font-size: 14px;
+            font-weight: 620;
+        }
+
+        .summary-separator {
+            width: 1px;
+            height: 12px;
+            margin: 0 3px;
+            background: var(--line-strong);
+        }
+
+        .summary-running {
+            color: var(--green);
+        }
+
+        .key-hints {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            color: var(--faint);
+            font-size: 11px;
+        }
+
+        kbd {
+            display: inline-grid;
+            min-width: 22px;
+            height: 22px;
+            padding: 0 6px;
+            color: #aebdcb;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 10px;
+            background: rgba(255, 255, 255, 0.045);
+            border: 1px solid var(--line-strong);
+            border-bottom-color: rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            place-items: center;
+        }
+
+        .content {
+            flex: 1 1 auto;
+            min-height: 0;
+            padding: 16px 18px 14px;
+            overflow: auto;
+            scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+            scrollbar-width: thin;
+        }
+
+        .list-labels {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 126px 56px;
+            align-items: center;
+            padding: 0 15px 8px;
+            color: var(--faint);
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .list-labels span:nth-child(2) {
+            text-align: left;
+        }
+
+        .list-labels span:last-child {
+            text-align: right;
+        }
+
+        .script-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .script-row {
+            position: relative;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 126px 56px;
+            align-items: center;
+            min-height: 64px;
+            padding: 10px 14px 10px 16px;
+            background: var(--surface-raised);
+            border: 1px solid transparent;
+            border-radius: var(--radius-md);
+            transition:
+                background 150ms ease,
+                border-color 150ms ease,
+                transform 150ms ease;
+        }
+
+        .script-row:hover {
+            background: var(--surface-hover);
+            border-color: var(--line);
+            transform: translateY(-1px);
+        }
+
+        .script-row.is-running {
+            background:
+                linear-gradient(90deg, rgba(85, 217, 154, 0.075), transparent 36%),
+                var(--surface-raised);
+            border-color: rgba(85, 217, 154, 0.17);
+        }
+
+        .script-row.is-running::before {
+            position: absolute;
+            top: 14px;
+            bottom: 14px;
+            left: 0;
+            width: 2px;
+            content: "";
+            background: var(--green);
+            border-radius: 0 3px 3px 0;
+            box-shadow: 0 0 12px rgba(85, 217, 154, 0.55);
+        }
+
+        .script-info {
+            min-width: 0;
+        }
+
+        .script-name {
+            display: flex;
+            align-items: baseline;
+            min-width: 0;
+            gap: 5px;
+        }
+
+        .script-name strong {
+            overflow: hidden;
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 13px;
+            font-weight: 560;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .script-name span {
+            flex: 0 0 auto;
+            color: var(--faint);
+            font-family: "Cascadia Code", "Consolas", monospace;
+            font-size: 10px;
+        }
+
+        .script-path {
+            margin-top: 5px;
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            width: fit-content;
+            gap: 7px;
+            padding: 5px 9px;
+            color: var(--muted);
+            font-size: 11px;
+            background: rgba(255, 255, 255, 0.035);
+            border-radius: 999px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            background: #718091;
+            border-radius: 50%;
+        }
+
+        .status.is-running {
+            color: #a9f0c9;
+            background: var(--green-soft);
+        }
+
+        .status.is-running .status-dot {
+            background: var(--green);
+            box-shadow: 0 0 0 3px rgba(85, 217, 154, 0.11);
+        }
+
+        .status.is-standby {
+            color: #f7d59b;
+            background: var(--amber-soft);
+        }
+
+        .status.is-standby .status-dot {
+            background: var(--amber);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-flex;
+            justify-self: end;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .switch input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+        }
+
+        .switch-track {
+            position: relative;
+            width: 44px;
+            height: 25px;
+            background: #293241;
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            border-radius: 999px;
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.24);
+            transition: 170ms ease;
+        }
+
+        .switch-thumb {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 17px;
+            height: 17px;
+            background: #b8c4cf;
+            border-radius: 50%;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.34);
+            transition: 170ms cubic-bezier(0.2, 0.7, 0.2, 1);
+        }
+
+        .switch input:checked + .switch-track {
+            background: linear-gradient(135deg, #4bb4eb, #5d7bd6);
+            border-color: rgba(152, 220, 255, 0.36);
+            box-shadow:
+                0 0 0 3px rgba(109, 200, 255, 0.08),
+                inset 0 1px 2px rgba(0, 0, 0, 0.14);
+        }
+
+        .switch input:checked + .switch-track .switch-thumb {
+            left: 22px;
+            background: #f4fbff;
+        }
+
+        .switch input:focus-visible + .switch-track {
+            outline: 2px solid var(--accent-bright);
+            outline-offset: 3px;
+        }
+
+        .window-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            min-height: 58px;
+            padding: 10px 20px 11px 24px;
+            background: rgba(8, 12, 18, 0.28);
+            border-top: 1px solid var(--line);
+        }
+
+        .footer-tip {
+            color: var(--faint);
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        .footer-tip strong {
+            color: #9caebe;
+            font-weight: 560;
+        }
+
+        .exit-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 82px;
+            height: 34px;
+            padding: 0 16px;
+            color: #dce9f3;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.045);
+            border: 1px solid var(--line-strong);
+            border-radius: 10px;
+            transition: 150ms ease;
+        }
+
+        .exit-button:hover {
+            color: #fff;
+            background: rgba(109, 200, 255, 0.13);
+            border-color: rgba(109, 200, 255, 0.34);
+        }
+
+        .preview-note {
+            position: relative;
+            z-index: 2;
+            margin-top: 13px;
+            color: rgba(225, 237, 245, 0.54);
+            font-size: 11px;
+            letter-spacing: 0.02em;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+        }
+
+        .toast {
+            position: fixed;
+            z-index: 10;
+            bottom: 24px;
+            left: 50%;
+            padding: 10px 14px;
+            color: #dceaf4;
+            font-size: 12px;
+            background: rgba(12, 17, 25, 0.92);
+            border: 1px solid var(--line-strong);
+            border-radius: 10px;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.36);
+            opacity: 0;
+            pointer-events: none;
+            transform: translate(-50%, 8px);
+            transition: 180ms ease;
+        }
+
+        .toast.is-visible {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        @media (max-width: 720px) {
+            .stage {
+                padding: 12px;
+            }
+
+            .window {
+                width: calc(100vw - 24px);
+                height: calc(100vh - 62px);
+                border-radius: 16px;
+            }
+
+            .titlebar {
+                min-height: 68px;
+                padding: 13px 15px 12px 17px;
+            }
+
+            .brand-kicker,
+            .connection span,
+            .key-hints {
+                display: none;
+            }
+
+            .overview {
+                padding: 12px 18px;
+            }
+
+            .content {
+                padding: 13px 11px 10px;
+            }
+
+            .list-labels,
+            .script-row {
+                grid-template-columns: minmax(0, 1fr) 92px 52px;
+            }
+
+            .script-path {
+                display: none;
+            }
+
+            .script-row {
+                min-height: 56px;
+            }
+
+            .footer-tip {
+                display: none;
+            }
+
+            .window-footer {
+                justify-content: flex-end;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="scene" aria-hidden="true"></div>
+    <div class="scrim" aria-hidden="true"></div>
+
+    <main class="stage">
+        <section class="window" role="dialog" aria-modal="true" aria-labelledby="window-title">
+            <header class="titlebar">
+                <div class="brand">
+                    <div class="brand-mark" aria-hidden="true">P/</div>
+                    <div class="brand-copy">
+                        <h1 class="brand-title" id="window-title">脚本控制台</h1>
+                        <div class="brand-kicker">PYSCRIPT MANAGER</div>
+                    </div>
+                </div>
+
+                <div class="window-actions">
+                    <div class="connection" title="本地 Bridge 服务已连接">
+                        <span class="connection-dot"></span>
+                        <span>本地服务</span>
+                        <code>127.0.0.1:21217</code>
+                    </div>
+                    <button class="icon-button" id="closeButton" type="button" aria-label="关闭窗口">
+                        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M3.2 3.2 12.8 12.8M12.8 3.2 3.2 12.8"
+                                  stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <section class="overview" aria-label="脚本概览">
+                <div class="summary">
+                    <span><strong id="totalCount">5</strong> 个脚本</span>
+                    <span class="summary-separator"></span>
+                    <span class="summary-running"><strong id="runningCount">1</strong> 个运行中</span>
+                </div>
+                <div class="key-hints" aria-hidden="true">
+                    <kbd>P</kbd><span>呼出窗口</span>
+                    <kbd>Esc</kbd><span>返回游戏</span>
+                </div>
+            </section>
+
+            <section class="content" aria-label="脚本列表">
+                <div class="list-labels" aria-hidden="true">
+                    <span>脚本</span>
+                    <span>状态</span>
+                    <span>启用</span>
+                </div>
+
+                <div class="script-list" id="scriptList">
+                    <article class="script-row" data-script="_chat_test">
+                        <div class="script-info">
+                            <div class="script-name"><strong>_chat_test</strong><span>.py</span></div>
+                            <div class="script-path">pyscript / 本地脚本</div>
+                        </div>
+                        <div class="status"><span class="status-dot"></span><span class="status-text">已关闭</span></div>
+                        <label class="switch" aria-label="启用 _chat_test">
+                            <input type="checkbox">
+                            <span class="switch-track"><span class="switch-thumb"></span></span>
+                        </label>
+                    </article>
+
+                    <article class="script-row" data-script="_echo_test">
+                        <div class="script-info">
+                            <div class="script-name"><strong>_echo_test</strong><span>.py</span></div>
+                            <div class="script-path">pyscript / 本地脚本</div>
+                        </div>
+                        <div class="status"><span class="status-dot"></span><span class="status-text">已关闭</span></div>
+                        <label class="switch" aria-label="启用 _echo_test">
+                            <input type="checkbox">
+                            <span class="switch-track"><span class="switch-thumb"></span></span>
+                        </label>
+                    </article>
+
+                    <article class="script-row" data-script="_input_test">
+                        <div class="script-info">
+                            <div class="script-name"><strong>_input_test</strong><span>.py</span></div>
+                            <div class="script-path">pyscript / 本地脚本</div>
+                        </div>
+                        <div class="status is-standby"><span class="status-dot"></span><span class="status-text">待机</span></div>
+                        <label class="switch" aria-label="启用 _input_test">
+                            <input type="checkbox" checked>
+                            <span class="switch-track"><span class="switch-thumb"></span></span>
+                        </label>
+                    </article>
+
+                    <article class="script-row is-running" data-script="_render_test">
+                        <div class="script-info">
+                            <div class="script-name"><strong>_render_test</strong><span>.py</span></div>
+                            <div class="script-path">pyscript / 本地脚本</div>
+                        </div>
+                        <div class="status is-running"><span class="status-dot"></span><span class="status-text">运行中</span></div>
+                        <label class="switch" aria-label="启用 _render_test">
+                            <input type="checkbox" checked>
+                            <span class="switch-track"><span class="switch-thumb"></span></span>
+                        </label>
+                    </article>
+
+                    <article class="script-row" data-script="_state_test">
+                        <div class="script-info">
+                            <div class="script-name"><strong>_state_test</strong><span>.py</span></div>
+                            <div class="script-path">pyscript / 本地脚本</div>
+                        </div>
+                        <div class="status"><span class="status-dot"></span><span class="status-text">已关闭</span></div>
+                        <label class="switch" aria-label="启用 _state_test">
+                            <input type="checkbox">
+                            <span class="switch-track"><span class="switch-thumb"></span></span>
+                        </label>
+                    </article>
+                </div>
+            </section>
+
+            <footer class="window-footer">
+                <div class="footer-tip">
+                    <strong>即时启停</strong> · 关闭脚本后会立刻清理输入、视角和渲染状态
+                </div>
+                <button class="exit-button" id="exitButton" type="button">退出</button>
+            </footer>
+        </section>
+
+        <div class="preview-note">浏览器界面原型 · 实际游戏内为大窗口悬浮显示，不会占满屏幕</div>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+        const scriptList = document.querySelector("#scriptList");
+        const runningCount = document.querySelector("#runningCount");
+        const totalCount = document.querySelector("#totalCount");
+        const toast = document.querySelector("#toast");
+        let toastTimer;
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.classList.add("is-visible");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 1900);
+        }
+
+        function updateCounts() {
+            const rows = [...scriptList.querySelectorAll(".script-row")];
+            const active = rows.filter((row) => row.classList.contains("is-running")).length;
+            totalCount.textContent = String(rows.length);
+            runningCount.textContent = String(active);
+        }
+
+        function applyState(row, enabled) {
+            const status = row.querySelector(".status");
+            const label = row.querySelector(".status-text");
+
+            row.classList.toggle("is-running", enabled);
+            status.classList.toggle("is-running", enabled);
+            status.classList.remove("is-standby");
+            label.textContent = enabled ? "运行中" : "已关闭";
+        }
+
+        scriptList.addEventListener("change", (event) => {
+            const input = event.target.closest('input[type="checkbox"]');
+            if (!input) {
+                return;
+            }
+
+            const row = input.closest(".script-row");
+            const name = row.dataset.script;
+            applyState(row, input.checked);
+            updateCounts();
+            showToast(input.checked ? `${name} 已启动（原型演示）` : `${name} 已立即停止并清理（原型演示）`);
+        });
+
+        document.querySelector("#closeButton").addEventListener("click", () => {
+            showToast("这里是界面原型：实际界面会关闭窗口并返回游戏");
+        });
+
+        document.querySelector("#exitButton").addEventListener("click", () => {
+            showToast("这里是界面原型：实际界面会关闭窗口并返回游戏");
+        });
+
+        window.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                document.querySelector("#closeButton").click();
+            }
+        });
+
+        updateCounts();
+    </script>
+</body>
+</html>
