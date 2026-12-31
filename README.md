@@ -63,14 +63,41 @@ directory:
 [python]
 executable = ""
 script_dir = "pyscript"
+bridge_port = 21217
 connect_timeout_ms = 10000
 
 [debug]
 protocol = false
 auto_start_script = ""
+
+[ui]
+panel_max_width = 940
+panel_max_height = 660
+sidebar_width = 188
+sidebar_width_compact = 150
+card_height = 52
+font_scale = 0.90
 ```
 
-`auto_start_script` is an optional development hook. Leave it empty normally.
+`auto_start_script` is an optional development hook. Leave it empty normally. The `[ui]`
+values control script menu dimensions, sidebar widths, collapsed card height, and text size.
+Restart the client after editing them.
+
+`bridge_port` is the preferred localhost port. If it is already occupied by another client,
+PyCraft selects an available port automatically for that instance. Each launched script
+receives its instance's actual port through `PYCRAFT_PORT`, so multiple clients can run side
+by side.
+
+## Logging
+
+PyCraft owns the `pycraft` Log4j logger and writes it exclusively to:
+
+```text
+<gameDir>/logs/pycraft.log
+```
+
+The file rolls daily and keeps up to 10 compressed archives. PyCraft logger events no longer
+propagate to `latest.log`, `debug.log`, or the Minecraft console.
 
 ## Bridge smoke test
 
@@ -83,7 +110,7 @@ should write durable state continuously instead of relying on a graceful
 Expected client log lines include:
 
 ```text
-Bridge listening on 127.0.0.1:21217
+Bridge listening on 127.0.0.1:<actual-port>
 [py:_echo_test] hello_ok: {'type': 'hello_ok', 'script': '_echo_test'}
 [py:_echo_test] pong: {'type': 'response', 'id': 1, 'result': {'ok': True, 'pong': ...}}
 [py:_echo_test] state: {'type': 'response', 'id': 2, 'result': {}}
@@ -104,7 +131,8 @@ camera. After `unlock_rotation`, camera control returns to the mouse.
 
 ## State reader test
 
-The bridge listens on fixed localhost port `21217`. After entering a world, run:
+The bridge prefers localhost port `21217`, falling back to another free port when needed.
+After entering a world, run:
 
 ```powershell
 & 'C:\Python314\python.exe' .\pyscript\_state_test.py
@@ -155,8 +183,28 @@ so other scripts and the game world continue running while it is open.
 
 ## Script parameters
 
-A script can declare editable parameters in a leading or top-level comment
-block:
+The compact syntax declares parameters with a top-level `PARAM` class and `TYPES`
+annotations:
+
+```python
+from mineclient import TYPES, params
+
+class PARAM:
+    enabled: TYPES.BOOL = True
+    delay: TYPES.FLOAT[0.10, 10.00] = 0.5
+    count: TYPES.INT[1, 100] = 10
+    title: TYPES.STRING[32] = "demo"
+    hotkey: TYPES.KEY["W", "A", "S", "D"] = "W"
+    mode: TYPES.SELECT["快速", "均衡", "精准"] = "均衡"
+
+live = params.register(PARAM)
+```
+
+`TYPES.FLOAT` accepts `[min, max]` or `[min, max, precision]`; precision defaults to `0.01`.
+Shorthand without brackets uses the full range. `TYPES.INT`, `TYPES.STRING`, `TYPES.KEY`, and
+`TYPES.SELECT` accept their corresponding limits, allowed keys, or option lists.
+
+The legacy `# __PARAMS__` JSON format remains fully supported when no `class PARAM` is used:
 
 ```python
 # __PARAMS__
@@ -165,16 +213,18 @@ block:
 #   "count": {"type": "int", "default": 10, "min": 1, "max": 100},
 #   "enabled": {"type": "bool", "default": true},
 #   "name": {"type": "string", "default": "default", "max_len": 32},
-#   "hotkey": {"type": "key", "default": "W"}
+#   "hotkey": {"type": "key", "default": "W"},
+#   "mode": {"type": "select", "default": "均衡", "options": ["快速", "均衡", "精准"]}
 # }
 # __END_PARAMS__
 ```
 
 Right-click a script card to edit its declared values inline. Numeric values
-use sliders, booleans use switches, strings use text fields, and `key` values
-capture the next keyboard or mouse input. Values are validated and persisted in
+use sliders, booleans use switches, strings use text fields, `key` values
+capture the next keyboard or mouse input, and `select` values open a dropdown.
+Values are validated and persisted in
 `config/pycraft/pyscript_params.toml`. Invalid values retain the previous saved
-value.
+value. If both syntaxes appear in one file, the legacy `# __PARAMS__` block takes precedence.
 
 ## Dynamic parameters
 
@@ -187,13 +237,17 @@ Scripts opt into live updates by registering and polling values in their main
 loop:
 
 ```python
+import os
 import threading
 from mineclient import params
 from mineclient.connection import Connection
 
 live = params.register(speed=1.0, count=10)
 stop = threading.Event()
-connection = Connection(port=21217, script="_dynamic_param_test")
+connection = Connection(
+    port=int(os.environ["PYCRAFT_PORT"]),
+    script=os.environ["PYCRAFT_SCRIPT"],
+)
 connection.set_handler(
     "set_param",
     lambda message: params.apply_external(message.get("name"), message.get("value")),
@@ -253,6 +307,53 @@ captured bindings:
 `ESC` cancels binding capture. A captured key outside `allowed` is rejected and
 the previous value remains. Enabled scripts are automatically started after
 the player joins a world.
+
+## Reloading PyCraft
+
+Press `F12` (rebindable in Minecraft Controls) or click `重载` in the script menu header to
+reload PyCraft without restarting Minecraft. Reloading:
+
+- stops all current Python processes and closes the old Bridge;
+- reinstalls the bundled runtime and reloads `pycraft-client.toml`;
+- starts a new Bridge and scans `pyscript/` again;
+- automatically restarts all enabled scripts when the player is in a world.
+
+This is a PyCraft backend/server refresh. It does not leave or recreate the Minecraft world.
+
+## Simplified rendering API
+
+Scenes can be built and sent without managing a `Connection`:
+
+```python
+from mineclient import clear_scene, rect, rect_outline, set_scene, text
+
+set_scene([
+    rect(10, 10, 220, 54, "#000000AA"),
+    rect_outline(10, 10, 220, 54, "#8F7CFFAA"),
+    text(20, 18, "PyCraft", "#FFFFFFFF"),
+])
+
+clear_scene()
+```
+
+The package root also exports `gradient`, `line`, `item`, and `image` constructors.
+Every helper accepts an optional `connection=...` override.
+
+## Sending chat and commands
+
+The local player can send chat and commands directly:
+
+```python
+from mineclient import send_chat, send_command
+
+send_chat("Hello from PyCraft")
+send_command("say Server command from PyCraft")
+send_command("/say A leading slash is optional")
+```
+
+`send_chat()` rejects messages starting with `/`. `send_command()` accepts either
+`send_command("say ...")` or `send_command("/say ...")`. Both validate content and length, run
+on the Minecraft main thread, and remain subject to normal server permissions.
 
 ## Minimal event API
 

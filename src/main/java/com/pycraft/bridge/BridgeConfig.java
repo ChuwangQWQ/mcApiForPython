@@ -8,9 +8,16 @@ public final class BridgeConfig {
 
     public static final ModConfigSpec.ConfigValue<String> PYTHON_EXECUTABLE;
     public static final ModConfigSpec.ConfigValue<String> SCRIPT_DIR;
+    public static final ModConfigSpec.IntValue BRIDGE_PORT;
     public static final ModConfigSpec.IntValue CONNECT_TIMEOUT_MS;
     public static final ModConfigSpec.BooleanValue DEBUG_PROTOCOL;
     public static final ModConfigSpec.ConfigValue<String> AUTO_START_SCRIPT;
+    public static final ModConfigSpec.IntValue UI_PANEL_MAX_WIDTH;
+    public static final ModConfigSpec.IntValue UI_PANEL_MAX_HEIGHT;
+    public static final ModConfigSpec.IntValue UI_SIDEBAR_WIDTH;
+    public static final ModConfigSpec.IntValue UI_SIDEBAR_WIDTH_COMPACT;
+    public static final ModConfigSpec.IntValue UI_CARD_HEIGHT;
+    public static final ModConfigSpec.DoubleValue UI_FONT_SCALE;
     public static final ModConfigSpec SPEC;
 
     static {
@@ -21,6 +28,9 @@ public final class BridgeConfig {
         SCRIPT_DIR = BUILDER
                 .comment("Script directory, relative to the game directory.")
                 .define("script_dir", "pyscript");
+        BRIDGE_PORT = BUILDER
+                .comment("Preferred localhost Bridge port. If occupied, an available port is chosen automatically.")
+                .defineInRange("bridge_port", 21217, 0, 65_535);
         CONNECT_TIMEOUT_MS = BUILDER
                 .comment("Python socket connection timeout in milliseconds.")
                 .defineInRange("connect_timeout_ms", 10_000, 100, 120_000);
@@ -33,6 +43,27 @@ public final class BridgeConfig {
         AUTO_START_SCRIPT = BUILDER
                 .comment("Optional script started after BridgeCore starts. Used for Step 02 smoke tests.")
                 .define("auto_start_script", "");
+        BUILDER.pop();
+
+        BUILDER.push("ui");
+        UI_PANEL_MAX_WIDTH = BUILDER
+                .comment("Maximum script menu panel width in GUI units.")
+                .defineInRange("panel_max_width", 940, 480, 1_400);
+        UI_PANEL_MAX_HEIGHT = BUILDER
+                .comment("Maximum script menu panel height in GUI units.")
+                .defineInRange("panel_max_height", 660, 360, 1_000);
+        UI_SIDEBAR_WIDTH = BUILDER
+                .comment("Sidebar width used by the wide script menu.")
+                .defineInRange("sidebar_width", 188, 140, 260);
+        UI_SIDEBAR_WIDTH_COMPACT = BUILDER
+                .comment("Sidebar width used by the compact script menu.")
+                .defineInRange("sidebar_width_compact", 150, 120, 220);
+        UI_CARD_HEIGHT = BUILDER
+                .comment("Height of a collapsed script card in GUI units.")
+                .defineInRange("card_height", 52, 48, 96);
+        UI_FONT_SCALE = BUILDER
+                .comment("Text size multiplier for the script menu.")
+                .defineInRange("font_scale", 0.90, 0.75, 1.20);
         BUILDER.pop();
 
         SPEC = BUILDER.build();
@@ -51,6 +82,7 @@ public final class BridgeConfig {
                 normalizedGameDir,
                 PYTHON_EXECUTABLE.get().trim(),
                 scriptDir,
+                BRIDGE_PORT.get(),
                 CONNECT_TIMEOUT_MS.get(),
                 DEBUG_PROTOCOL.get(),
                 AUTO_START_SCRIPT.get().trim());

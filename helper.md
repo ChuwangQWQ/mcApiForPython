@@ -10,11 +10,14 @@
 > - `mineclient.connection.Connection`
 > - `mineclient.events`
 > - `mineclient.actions`
+> - `mineclient.chat`
+> - `mineclient.render`
 > - `mineclient.state`
 > - `mineclient.triggers`
 > - `mineclient.runner`
 >
-> 游戏状态读取已由 `mineclient.state` 正式封装；渲染和显式连接脚本的 helper 可直接从本文复制。
+> 游戏状态读取和声明式渲染已分别由 `mineclient.state`、`mineclient.render` 正式封装，并从
+> `mineclient` 顶层导出。
 
 ## 1. 运行环境
 
@@ -35,7 +38,7 @@ Windows x64 分发版中的 `python` 默认指向内置 Python 3.14.7，并已�
 
 | 变量 | 类型 | 含义 |
 | --- | --- | --- |
-| `PYCRAFT_PORT` | 字符串整数 | Bridge 端口，当前固定为 `21217` |
+| `PYCRAFT_PORT` | 字符串整数 | 当前客户端实例的实际 Bridge 端口；首选端口为 `21217`，冲突时自动分配 |
 | `PYCRAFT_SCRIPT` | 字符串 | 脚本 ID，无 `.py` 后缀；分类脚本形如 `category/name` |
 | `PYCRAFT_PARAMS` | JSON 字符串 | 启动时的参数快照，由 Java 从 TOML/默认值生成 |
 | `PYCRAFT_CONNECT_TIMEOUT_MS` | 字符串整数 | Python 连接 Bridge 的超时时间 |
@@ -352,7 +355,9 @@ loop(main)
 
 ## 4. 可直接使用的脚本内 Helper
 
-输入动作和游戏状态读取已分别在 `mineclient.actions`、`mineclient.state` 中提供。下面的封装仍可用于渲染和显式连接脚本；可以把需要的内容复制到项目内的共享模块。
+输入动作、游戏状态读取和渲染已分别在 `mineclient.actions`、`mineclient.state`、
+`mineclient.render` 中提供。下面的封装仍可用于显式连接或直接发送底层协议；可以把需要的
+内容复制到项目内的共享模块。
 
 ```python
 from mineclient import params
@@ -481,7 +486,7 @@ def unlock_rotation(connection: Connection):
     })
 
 
-# ---------- GUI 场景 ----------
+# ---------- GUI 场景（显式 Connection 版本） ----------
 
 def set_scene(connection: Connection, elements: list[dict]):
     connection.send({
@@ -512,9 +517,54 @@ def attach_live_params(connection: Connection):
 
 ## 5. 参数声明与动态参数
 
-### 5.1 `__PARAMS__` 声明块
+### 5.1 `class PARAM` 紧凑声明
 
-脚本必须在开头或顶层包含严格注释块：
+推荐在脚本顶层声明 `PARAM` 类。参数值写在等号右侧，类型和约束写在一行注解中：
+
+```python
+from mineclient import TYPES, params
+
+
+class PARAM:
+    enabled: TYPES.BOOL = True
+    delay: TYPES.FLOAT[0.10, 10.00] = 0.5
+    count: TYPES.INT[1, 100] = 10
+    title: TYPES.STRING[32] = "demo"
+    hotkey: TYPES.KEY["W", "A", "S", "D"] = "W"
+    mode: TYPES.SELECT["快速", "均衡", "精准"] = "均衡"
+
+
+live = params.register(PARAM)
+```
+
+约束：
+
+- `class PARAM` 必须位于顶层。
+- 只读取类体第一层缩进中的 `字段: TYPES.类型 = 默认值` 行。
+- 每个字段必须写在同一行。
+- `params.register(PARAM)` 会读取类字段并应用 `PYCRAFT_PARAMS` 覆盖；也可以继续使用
+  `params.register(enabled=..., delay=...)`。
+- 修改运行中的脚本仍会重新解析 schema 并重启进程。
+
+`TYPES` 写法：
+
+| 注解 | 等价约束 |
+| --- | --- |
+| `TYPES.BOOL` | 布尔开关，不接受方括号参数 |
+| `TYPES.INT` | 完整 `int` 范围 |
+| `TYPES.INT[min, max]` | 整数范围和滑块 |
+| `TYPES.FLOAT` | 完整浮点范围，精度 `0.01` |
+| `TYPES.FLOAT[min, max]` | 浮点范围，精度默认 `0.01` |
+| `TYPES.FLOAT[min, max, precision]` | 指定范围与步长 |
+| `TYPES.STRING` | 字符串，最大长度 `256` |
+| `TYPES.STRING[max_len]` | 指定最大长度 |
+| `TYPES.KEY` | 任意合法键鼠按键 |
+| `TYPES.KEY["W", "A"]` | 限制允许捕获的按键 |
+| `TYPES.SELECT["快速", "精准"]` | 下拉选择列表，默认值必须在列表中 |
+
+#### 旧版 `__PARAMS__` 注释块（继续支持）
+
+旧脚本仍可在开头或顶层使用严格注释块：
 
 ```python
 # __PARAMS__
@@ -523,7 +573,8 @@ def attach_live_params(connection: Connection):
 #   "enabled": {"type": "bool",  "default": true},
 #   "name":    {"type": "string","default": "default", "max_len": 32},
 #   "count":   {"type": "int",   "default": 10, "min": 1, "max": 100},
-#   "hotkey":  {"type": "key",   "default": "W", "allowed": ["W", "A", "S", "D"]}
+#   "hotkey":  {"type": "key",   "default": "W", "allowed": ["W", "A", "S", "D"]},
+#   "mode":    {"type": "select", "default": "均衡", "options": ["快速", "均衡", "精准"]}
 # }
 # __END_PARAMS__
 ```
@@ -535,9 +586,12 @@ def attach_live_params(connection: Connection):
 # __END_PARAMS__
 ```
 
-没有声明块表示无参数，是合法的。存在声明块但 JSON 无效、缺字段或值非法时，脚本仍可运行，但参数面板会显示错误并禁止编辑。
+没有声明块和 `class PARAM` 表示无参数，是合法的。存在声明块或 `PARAM` 类但内容无效时，
+脚本仍可运行，但参数面板会显示错误并禁止编辑。两者同时存在时旧版 `__PARAMS__` 优先。
 
 ### 5.2 参数类型
+
+旧版 JSON schema 类型：
 
 | `type` | `default` | 可选字段 | 校验规则 |
 | --- | --- | --- | --- |
@@ -546,10 +600,19 @@ def attach_live_params(connection: Connection):
 | `bool` | `true/false` | 无 | 布尔值 |
 | `string` | 字符串 | `max_len` | `max_len` 默认 `256` |
 | `key` | 键名字符串 | `allowed` | 键名会规范化；声明 `allowed` 时默认值也必须在集合中 |
+| `select` | 选项字符串 | `options` | 选项不能为空或重复；默认值必须是其中一个选项 |
 
 `float` 允许 TOML/UI 传入数字字符串，会转换为 `float`。`int` 同理。
 
 ### 5.3 `key` 类型与 `allowed`
+
+紧凑写法：
+
+```python
+hotkey: TYPES.KEY["W", "A", "S", "D"] = "W"
+```
+
+旧版 JSON 写法：
 
 ```json
 {
@@ -603,7 +666,26 @@ MOUSE5 / 侧键 2 -> 前侧键
 左键, 右键, 中键, 后侧键, 前侧键, 鼠标 6, 鼠标 7, 鼠标 8
 ```
 
-### 5.4 `mineclient.params.register`
+### 5.4 `select` 类型与选项
+
+紧凑写法：
+
+```python
+mode: TYPES.SELECT["快速", "均衡", "精准"] = "均衡"
+```
+
+旧版 JSON：
+
+```json
+{"type": "select", "default": "均衡", "options": ["快速", "均衡", "精准"]}
+```
+
+- 点击参数面板中的当前值会展开下拉框。
+- 选择一项后立即保存并收起下拉框。
+- 选项不能为空、不能重复，默认值必须位于选项列表中。
+- 可选值可以是中文、空格或其他显示字符串。
+
+### 5.5 `mineclient.params.register`
 
 ```python
 live = params.register(
@@ -628,7 +710,19 @@ register(**defaults) -> LiveParams
 3. `PYCRAFT_PARAMS` 中脚本未注册的键会被忽略。
 4. 每个进程应只注册一个主要 `LiveParams` 实例。
 
-### 5.5 `LiveParams`
+使用紧凑声明时直接传类：
+
+```python
+live = params.register(PARAM)
+```
+
+也可以显式覆盖类中的部分默认值：
+
+```python
+live = params.register(PARAM, delay=0.25)
+```
+
+### 5.6 `LiveParams`
 
 属性读取：
 
@@ -654,7 +748,7 @@ live.speed = 2.0
 
 未知属性读取或写入会抛出 `AttributeError`。
 
-### 5.6 模块级参数函数
+### 5.7 模块级参数函数
 
 | 函数名 | 签名 | 调用线程 | 说明 |
 | --- | --- | --- | --- |
@@ -682,7 +776,7 @@ while connection.is_open:
 
 不要在 IPC 读线程直接修改 `LiveParams`。参数更新应在脚本主循环中统一生效。
 
-### 5.7 保存和生效时机
+### 5.8 保存和生效时机
 
 - 新启动脚本：当前 TOML 值通过 `PYCRAFT_PARAMS` 注入。
 - 运行中脚本：参数面板保存时，Java 对全部 schema 参数发送 `set_param`。
@@ -1100,9 +1194,59 @@ unlock_rotation(connection)
 
 ### 9.1 设置与清除
 
+简化 API 已从 `mineclient` 顶层导出 `set_scene`、`clear_scene` 和全部元素构造函数。runner
+会自动提供默认连接，因此普通脚本不需要取得 `Connection`：
+
 ```python
-set_scene(connection, elements)
-clear_scene(connection)
+from mineclient import (
+    clear_scene,
+    gradient,
+    image,
+    item,
+    line,
+    rect,
+    rect_outline,
+    set_scene,
+    text,
+)
+
+set_scene([
+    rect(10, 10, 200, 70, "#000000AA"),
+    rect_outline(10, 10, 200, 70, "#FFFFFFFF"),
+    gradient(12, 12, 196, 8, "#FF0000FF", "#0000FFFF"),
+    text(20, 24, "Hello from Python", "#FFFFFFFF"),
+    line(10, 56, 210, 56, "#FF00FFFF"),
+    item(18, 58, "minecraft:diamond", 1),
+])
+
+clear_scene()
+```
+
+通用签名：
+
+| 函数 | 签名 | 说明 |
+| --- | --- | --- |
+| `set_scene` | `(elements, *, connection=None) -> None` | 全量替换当前脚本场景 |
+| `clear_scene` | `(*, connection=None) -> None` | 清除当前脚本场景 |
+| `rect` | `(x, y, width, height, color="#FFFFFFFF") -> dict` | 实心矩形 |
+| `rect_outline` / `outline` | `(x, y, width, height, color="#FFFFFFFF") -> dict` | 矩形描边 |
+| `gradient` | `(x, y, width, height, top_color, bottom_color) -> dict` | 垂直渐变 |
+| `text` | `(x, y, text, color="#FFFFFFFF", *, shadow=True, align="left") -> dict` | 文本 |
+| `line` | `(x1, y1, x2, y2, color="#FFFFFFFF") -> dict` | 水平或垂直线 |
+| `item` | `(x, y, item, count=1) -> dict` | 物品图标 |
+| `image` | `(x, y, width, height, texture, *, texture_width=None, texture_height=None) -> dict` | 客户端纹理 |
+
+`set_scene()` 会把元素浅复制为标准字典列表后发送。`connection=...` 可覆盖 runner 的默认连接。
+颜色、尺寸、对齐、物品数量等构造参数由 Python 侧提前校验；直接传入的自定义元素字典仍由
+Java 逐项解析，非法元素会被丢弃并写日志。
+
+显式连接版本：
+
+```python
+from mineclient.render import set_scene, clear_scene
+
+set_scene(elements, connection=connection)
+clear_scene(connection=connection)
 ```
 
 底层消息：
@@ -1146,7 +1290,8 @@ connection.send({
 #### `rect`
 
 ```python
-{"kind": "rect", "x": 10, "y": 10, "w": 200, "h": 70, "color": "#000000AA"}
+rect(10, 10, 200, 70, "#000000AA")
+# {"kind": "rect", "x": 10, "y": 10, "w": 200, "h": 70, "color": "#000000AA"}
 ```
 
 必填：`x,y,w,h,color`；`w/h >= 0`。
@@ -1154,7 +1299,8 @@ connection.send({
 #### `rect_outline` / `outline`
 
 ```python
-{"kind": "rect_outline", "x": 10, "y": 10, "w": 200, "h": 70, "color": "#FFFFFFFF"}
+rect_outline(10, 10, 200, 70, "#FFFFFFFF")
+# {"kind": "rect_outline", "x": 10, "y": 10, "w": 200, "h": 70, "color": "#FFFFFFFF"}
 ```
 
 `outline` 是 `rect_outline` 的别名。
@@ -1162,27 +1308,15 @@ connection.send({
 #### `gradient`
 
 ```python
-{
-    "kind": "gradient",
-    "x": 12, "y": 12, "w": 196, "h": 8,
-    "top_color": "#FF0000FF",
-    "bottom_color": "#0000FFFF",
-}
+gradient(12, 12, 196, 8, "#FF0000FF", "#0000FFFF")
 ```
 
-支持别名 `color1` / `color2`。当前是垂直线性渐变。
+底层字典支持别名 `color1` / `color2`。当前是垂直线性渐变。
 
 #### `text`
 
 ```python
-{
-    "kind": "text",
-    "x": 20, "y": 24,
-    "text": "Hello from Python",
-    "color": "#FFFFFFFF",
-    "shadow": True,
-    "align": "left",
-}
+text(20, 24, "Hello from Python", "#FFFFFFFF", shadow=True, align="left")
 ```
 
 可选：
@@ -1194,15 +1328,16 @@ connection.send({
 #### `line`
 
 ```python
-{"kind": "line", "x1": 10, "y1": 56, "x2": 210, "y2": 56, "color": "#FF00FFFF"}
+line(10, 56, 210, 56, "#FF00FFFF")
 ```
 
-只支持水平线或垂直线。对角线元素会被丢弃。
+只支持水平线或垂直线。`line()` 遇到对角线会直接抛出 `ValueError`；直接发送底层字典时，
+该元素会被 Java 丢弃。
 
 #### `item`
 
 ```python
-{"kind": "item", "x": 18, "y": 58, "item": "minecraft:diamond", "count": 1}
+item(18, 58, "minecraft:diamond", 1)
 ```
 
 `count` 默认 `1`，范围 `1-99`。`item` 必须是已注册物品 ID。
@@ -1210,13 +1345,12 @@ connection.send({
 #### `image`
 
 ```python
-{
-    "kind": "image",
-    "x": 0, "y": 0, "w": 64, "h": 64,
-    "texture": "pycraft:textures/gui/example.png",
-    "texture_width": 64,
-    "texture_height": 64,
-}
+image(
+    0, 0, 64, 64,
+    "pycraft:textures/gui/example.png",
+    texture_width=64,
+    texture_height=64,
+)
 ```
 
 字段：
@@ -1349,6 +1483,41 @@ Java 返回：
 | `reload` | 协议常量保留，当前不会自动发送 |
 
 不要依赖 Python `finally` 或 `shutdown` 回调保存关键状态。脚本应持续写入持久数据。
+
+完整 PyCraft 重载由客户端完成：按 `F12` 或点击脚本菜单中的“重载”。旧脚本进程和 Bridge
+会被停止，随后重新加载配置、扫描目录并恢复已启用脚本。该操作不通过 Python `reload` 协议
+消息触发。
+
+### 10.6 发送聊天消息与指令
+
+`mineclient.chat` 提供发送当前玩家聊天和指令的函数，并已在 `mineclient` 顶层导出：
+
+```python
+from mineclient import send_chat, send_command
+
+send_chat("你好，这是 Python 发送的聊天消息")
+send_command("say 这是服务器指令")
+send_command("/say 前导斜杠也可以")
+```
+
+签名：
+
+| 函数 | 签名 | 说明 |
+| --- | --- | --- |
+| `send_chat` | `(message, *, connection=None) -> None` | 以当前玩家身份发送普通聊天消息 |
+| `send_command` | `(command, *, connection=None) -> None` | 以当前玩家身份发送指令，`/` 可省略 |
+
+规则：
+
+- 必须处于世界中且玩家已经连接到服务器。
+- 消息会在 Minecraft 主线程排队发送。
+- `send_chat()` 只发送普通聊天，不能以 `/` 开头；普通聊天最长为 256 个 UTF-16 单元。
+- `send_command()` 会移除可选的前导 `/`，再调用 `ClientPacketListener.sendCommand()`；
+  最长 32500 个 UTF-16 单元。
+- 两者都不允许空内容、换行或其他控制字符。
+- 指令仍受服务器权限、游戏规则和命令解析限制。
+- 发送是单向操作，没有服务器执行结果的 ACK。
+- 传入 `connection=...` 可用于显式 `Connection` 脚本。
 
 ## 11. 脚本目录、热加载与自动恢复
 
@@ -1565,7 +1734,7 @@ finally:
 2. `inject` 和 `render` 是无 ACK 的单向消息，Java 侧解析失败通常只写日志。
 3. 所有输入注入和状态读取最终都在 Minecraft 主线程执行，不要高频无节制轮询。
 4. `VirtualInput`、`RotationController`、`RenderController` 是跨脚本全局设计中的共享资源；停止一个脚本会清理全局虚拟输入和视角锁定。
-5. 当前不能通过 Python 发送聊天、修改游戏设置、点击容器槽位、修改背包、查询实体 NBT、读取本地图片或控制方块。
+5. 当前不能修改游戏设置、点击容器槽位、修改背包、查询实体 NBT、读取本地图片或控制方块。
 6. 当前不能取消聊天事件或修改聊天内容。
 7. `input.keys=True` 每次会扫描键码范围，只应在键盘触发场景使用。
 8. `level.box` 返回实体上限 200；`blocks` 上限 4096；单次请求没有自动节流。

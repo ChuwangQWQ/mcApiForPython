@@ -20,6 +20,11 @@ public final class OpenMenuKeyMapping {
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_P,
             CATEGORY);
+    public static final KeyMapping RELOAD_MOD = new KeyMapping(
+            "key." + PyCraft.MOD_ID + ".reload_mod",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_F12,
+            CATEGORY);
 
     private OpenMenuKeyMapping() {
     }
@@ -28,5 +33,6 @@ public final class OpenMenuKeyMapping {
     public static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         event.registerCategory(CATEGORY);
         event.register(OPEN_MENU);
+        event.register(RELOAD_MOD);
     }
 }

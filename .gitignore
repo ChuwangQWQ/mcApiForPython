@@ -39,6 +39,7 @@ __pycache__/
 
 ### Local design notes ###
 step*.md
+backups/
 
 ### Minecraft Modding ###
 run/
@@ -46,3 +47,7 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+tt/cwpack.py
+tt/mace.py
+tt/mao.py
+.gitignore

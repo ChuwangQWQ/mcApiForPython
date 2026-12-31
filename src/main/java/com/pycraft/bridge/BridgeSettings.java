@@ -6,6 +6,7 @@ record BridgeSettings(
         Path gameDir,
         String configuredPython,
         Path scriptDir,
+        int preferredPort,
         int connectTimeoutMs,
         boolean debugProtocol,
         String autoStartScript) {

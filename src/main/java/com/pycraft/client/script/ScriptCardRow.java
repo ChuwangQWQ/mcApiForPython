@@ -5,6 +5,7 @@ import com.pycraft.client.script.param.FloatParam;
 import com.pycraft.client.script.param.IntParam;
 import com.pycraft.client.script.param.KeyParam;
 import com.pycraft.client.script.param.ParamSchema;
+import com.pycraft.client.script.param.SelectParam;
 import com.pycraft.client.script.param.StringParam;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import java.util.LinkedHashMap;
@@ -20,10 +21,6 @@ import net.minecraft.network.chat.Component;
 
 public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow> {
     private static final int CARD_INSET = 2;
-    private static final int HEADER_HEIGHT = 56;
-    private static final int PARAMS_HEADING_HEIGHT = 28;
-    private static final int PARAM_ROW_HEIGHT = 50;
-    private static final int PARAM_GAP = 6;
     private static final int STATUS_WIDTH = 64;
     private static final int TOGGLE_WIDTH = 42;
     private static final int TOGGLE_HEIGHT = 23;
@@ -34,19 +31,26 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
     private static final int KEY_BIND_WIDTH = 54;
     private static final int KEY_BIND_HEIGHT = 28;
     private static final int EDITOR_HEIGHT = 28;
+    private static final int SELECT_HEIGHT = 28;
 
     private final ScriptBrowserWidget owner;
     private final ScriptEntry entry;
     private final boolean expanded;
+    private final int headerHeight;
     private final Map<String, ParamControl> controls = new LinkedHashMap<>();
     private final List<ParamControl> controlList;
     private ModernEditBox activeEditor;
     private ParamControl draggingSlider;
 
-    ScriptCardRow(ScriptBrowserWidget owner, ScriptEntry entry, boolean expanded) {
+    ScriptCardRow(
+            ScriptBrowserWidget owner,
+            ScriptEntry entry,
+            boolean expanded,
+            int collapsedHeight) {
         this.owner = owner;
         this.entry = entry;
         this.expanded = expanded;
+        this.headerHeight = Math.max(40, collapsedHeight - CARD_INSET * 2);
         if (expanded && entry.schemaError == null) {
             int order = 0;
             for (ParamSchema schema : entry.schema) {
@@ -82,7 +86,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
         int cardWidth = getWidth();
         int cardHeight = getHeight() - CARD_INSET * 2;
         int cardRight = cardX + cardWidth;
-        int headerCenterY = cardY + HEADER_HEIGHT / 2;
+        int headerCenterY = cardY + headerHeight / 2;
 
         boolean running = entry.isRunning();
         int border = expanded
@@ -110,16 +114,16 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
             ModernUi.drawCircle(graphics, statusX - 9, headerCenterY, 3, ModernUi.AMBER);
         }
 
-        drawScriptName(graphics, cardX + 16, cardY + 9, statusX - cardX - 28);
+        drawScriptName(graphics, cardX + 16, cardY + 4, statusX - cardX - 28);
         if (entry.schemaError == null && !entry.schema.isEmpty()) {
             String countLabel = entry.schema.size() + " 个参数";
             int countWidth = ModernUi.textWidth(countLabel, ModernUi.TextSize.SMALL, false) + 12;
             ModernUi.drawRoundedBox(
                     graphics,
                     cardX + 16,
-                    cardY + 30,
+                    cardY + 19,
                     countWidth,
-                    17,
+                    15,
                     5,
                     0x288F7CFF,
                     0x188F7CFF,
@@ -128,7 +132,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                     graphics,
                     countLabel,
                     cardX + 22,
-                    cardY + 34,
+                    cardY + 22,
                     0xFFB8AAFF,
                     ModernUi.TextSize.SMALL,
                     false);
@@ -184,13 +188,13 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
             return;
         }
 
-        int paramsTop = cardY + HEADER_HEIGHT;
+        int paramsTop = cardY + headerHeight;
         graphics.fill(cardX + 13, paramsTop, cardRight - 13, paramsTop + 1, 0x408F7CFF);
         ModernUi.drawText(
                 graphics,
                 "参数设置",
                 cardX + 16,
-                paramsTop + 8,
+                paramsTop + 5,
                 0xFFC5BDF2,
                 ModernUi.TextSize.SMALL,
                 true);
@@ -233,7 +237,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                 graphics,
                 name,
                 textX,
-                row.y() + 8,
+                row.y() + 4,
                 ModernUi.TEXT,
                 ModernUi.TextSize.NORMAL,
                 true);
@@ -246,7 +250,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                 graphics,
                 meta,
                 textX,
-                row.y() + 27,
+                row.y() + 21,
                 ModernUi.MUTED,
                 ModernUi.TextSize.SMALL,
                 false);
@@ -264,6 +268,14 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                     mouseX,
                     mouseY);
             case KeyParam ignored -> renderKeyBinding(graphics, control, controlX, centerY, mouseX, mouseY);
+            case SelectParam ignored -> renderSelect(
+                    graphics,
+                    control,
+                    controlX,
+                    controlRight,
+                    centerY,
+                    mouseX,
+                    mouseY);
         }
     }
 
@@ -436,6 +448,135 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                 true);
     }
 
+    private void renderSelect(
+            GuiGraphics graphics,
+            ParamControl control,
+            int controlX,
+            int controlRight,
+            int centerY,
+            int mouseX,
+            int mouseY) {
+        SelectParam schema = (SelectParam) control.schema;
+        boolean open = owner.isDropdownOpen(entry.scriptName, schema.name());
+        boolean hovered = inside(
+                mouseX,
+                mouseY,
+                controlX,
+                centerY - SELECT_HEIGHT / 2,
+                controlRight - controlX,
+                SELECT_HEIGHT);
+        if (hovered || open) {
+            graphics.requestCursor(CursorTypes.POINTING_HAND);
+        }
+        int border = open
+                ? 0xCCB29CFF
+                : (hovered ? 0x998F7CFF : ModernUi.LINE_STRONG);
+        int top = open ? 0x308F7CFF : (hovered ? 0x208F7CFF : 0x0CFFFFFF);
+        int bottom = open ? 0x248F7CFF : (hovered ? 0x188F7CFF : 0x08FFFFFF);
+        ModernUi.drawRoundedBox(
+                graphics,
+                controlX,
+                centerY - SELECT_HEIGHT / 2,
+                controlRight - controlX,
+                SELECT_HEIGHT,
+                8,
+                border,
+                top,
+                bottom);
+        String value = ModernUi.fitText(
+                stringify(control.value()),
+                ModernUi.TextSize.SMALL,
+                true,
+                Math.max(20, controlRight - controlX - 30));
+        ModernUi.drawText(
+                graphics,
+                value,
+                controlX + 9,
+                centerY - 5,
+                open ? 0xFFFFFFFF : 0xFFF1ECFF,
+                ModernUi.TextSize.SMALL,
+                true);
+        int arrowX = controlRight - 15;
+        int arrowY = centerY - 1;
+        ModernUi.drawLine(
+                graphics,
+                arrowX,
+                arrowY,
+                arrowX + 4,
+                arrowY + 4,
+                open ? 0xFFFFFFFF : 0xFFAAA5BA);
+        ModernUi.drawLine(
+                graphics,
+                arrowX + 4,
+                arrowY + 4,
+                arrowX + 8,
+                arrowY,
+                open ? 0xFFFFFFFF : 0xFFAAA5BA);
+
+        if (!open) {
+            return;
+        }
+        Rect row = paramRect(control.order);
+        int menuX = controlX;
+        int menuWidth = controlRight - controlX;
+        int menuY = row.y() + ParamLayout.ROW_HEIGHT + ParamLayout.SELECT_MENU_OFFSET;
+        int menuHeight = ParamLayout.selectMenuHeight(schema);
+        ModernUi.drawRoundedBox(
+                graphics,
+                menuX,
+                menuY,
+                menuWidth,
+                menuHeight,
+                7,
+                0x668F7CFF,
+                0xF0181724,
+                0xF010101A);
+        for (int index = 0; index < schema.options().size(); index++) {
+            String option = schema.options().get(index);
+            int optionY = menuY + ParamLayout.SELECT_MENU_PADDING
+                    + index * ParamLayout.SELECT_OPTION_HEIGHT;
+            boolean selected = option.equals(control.value());
+            boolean optionHovered = inside(
+                    mouseX,
+                    mouseY,
+                    menuX + 3,
+                    optionY,
+                    menuWidth - 6,
+                    ParamLayout.SELECT_OPTION_HEIGHT);
+            if (selected || optionHovered) {
+                ModernUi.drawRoundedRect(
+                        graphics,
+                        menuX + 3,
+                        optionY,
+                        menuWidth - 6,
+                        ParamLayout.SELECT_OPTION_HEIGHT,
+                        5,
+                        selected ? 0x348F7CFF : 0x12FFFFFF);
+            }
+            String label = ModernUi.fitText(
+                    option,
+                    ModernUi.TextSize.SMALL,
+                    selected,
+                    menuWidth - 26);
+            ModernUi.drawText(
+                    graphics,
+                    label,
+                    menuX + 10,
+                    optionY + 6,
+                    selected ? 0xFFFFFFFF : 0xFFCFC9DF,
+                    ModernUi.TextSize.SMALL,
+                    selected);
+            if (selected) {
+                ModernUi.drawCircle(
+                        graphics,
+                        menuX + menuWidth - 12,
+                        optionY + ParamLayout.SELECT_OPTION_HEIGHT / 2,
+                        2,
+                        ModernUi.ACCENT_BRIGHT);
+            }
+        }
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == 1) {
@@ -466,6 +607,52 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
             int labelWidth = Math.max(105, Math.min(158, (int) (row.width() * 0.34F)));
             int controlX = row.x() + labelWidth;
             int controlRight = row.right() - 12;
+
+            if (control.schema instanceof SelectParam select) {
+                if (inside(
+                        event.x(),
+                        event.y(),
+                        controlX,
+                        centerY - SELECT_HEIGHT / 2,
+                        controlRight - controlX,
+                        SELECT_HEIGHT)) {
+                    clearActiveEditor();
+                    draggingSlider = null;
+                    Minecraft.getInstance().execute(
+                            () -> owner.toggleDropdown(entry, select.name()));
+                    return true;
+                }
+                if (owner.isDropdownOpen(entry.scriptName, select.name())) {
+                    int menuX = controlX;
+                    int menuY = row.y()
+                            + ParamLayout.ROW_HEIGHT
+                            + ParamLayout.SELECT_MENU_OFFSET;
+                    int menuWidth = controlRight - controlX;
+                    int optionsY = menuY + ParamLayout.SELECT_MENU_PADDING;
+                    int menuHeight = ParamLayout.selectMenuHeight(select);
+                    if (inside(
+                            event.x(),
+                            event.y(),
+                            menuX,
+                            menuY,
+                            menuWidth,
+                            menuHeight)) {
+                        int index = (int) ((event.y() - optionsY)
+                                / ParamLayout.SELECT_OPTION_HEIGHT);
+                        if (index >= 0 && index < select.options().size()) {
+                            String option = select.options().get(index);
+                            clearActiveEditor();
+                            draggingSlider = null;
+                            Minecraft.getInstance().execute(() -> {
+                                control.setValue(option);
+                                owner.saveEntry(entry);
+                                owner.closeDropdown(entry, select.name());
+                            });
+                        }
+                        return true;
+                    }
+                }
+            }
 
             if (!inside(event.x(), event.y(), row.x(), row.y(), row.width(), row.height())) {
                 continue;
@@ -522,6 +709,9 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                         owner.startCapture(entry, control.schema.name());
                         return true;
                     }
+                }
+                case SelectParam ignored -> {
+                    return false;
                 }
             }
             return false;
@@ -643,18 +833,57 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
 
     private boolean isScriptSwitchAt(double mouseX, double mouseY) {
         int toggleX = getX() + getWidth() - TOGGLE_WIDTH - 14;
-        int toggleY = getY() + CARD_INSET + HEADER_HEIGHT / 2 - TOGGLE_HEIGHT / 2;
+        int toggleY = getY() + CARD_INSET + headerHeight / 2 - TOGGLE_HEIGHT / 2;
         return inside(mouseX, mouseY, toggleX, toggleY, TOGGLE_WIDTH, TOGGLE_HEIGHT);
+    }
+
+    boolean isDropdownInteraction(
+            String paramName,
+            double mouseX,
+            double mouseY) {
+        ParamControl control = controls.get(paramName);
+        if (!(control.schema instanceof SelectParam select)
+                || !owner.isDropdownOpen(entry.scriptName, paramName)) {
+            return false;
+        }
+        Rect row = paramRect(control.order);
+        int centerY = row.y() + row.height() / 2;
+        int labelWidth = Math.max(105, Math.min(158, (int) (row.width() * 0.34F)));
+        int controlX = row.x() + labelWidth;
+        int controlRight = row.right() - 12;
+        if (inside(
+                mouseX,
+                mouseY,
+                controlX,
+                centerY - SELECT_HEIGHT / 2,
+                controlRight - controlX,
+                SELECT_HEIGHT)) {
+            return true;
+        }
+        int menuY = row.y() + ParamLayout.ROW_HEIGHT + ParamLayout.SELECT_MENU_OFFSET;
+        return inside(
+                mouseX,
+                mouseY,
+                controlX,
+                menuY,
+                controlRight - controlX,
+                ParamLayout.selectMenuHeight(select));
     }
 
     private Rect paramRect(int order) {
         int x = getX() + 13;
         int width = getWidth() - 26;
         int y = getY() + CARD_INSET
-                + HEADER_HEIGHT
-                + PARAMS_HEADING_HEIGHT
-                + order * (PARAM_ROW_HEIGHT + PARAM_GAP);
-        return new Rect(x, y, width, PARAM_ROW_HEIGHT);
+                + headerHeight
+                + ParamLayout.HEADING_HEIGHT;
+        for (int index = 0; index < order; index++) {
+            ParamControl control = controlList.get(index);
+            y += ParamLayout.ROW_HEIGHT + ParamLayout.ROW_GAP;
+            y += ParamLayout.extraHeight(
+                    control.schema,
+                    owner.isDropdownOpen(entry.scriptName, control.schema.name()));
+        }
+        return new Rect(x, y, width, ParamLayout.ROW_HEIGHT);
     }
 
     private static boolean inside(
@@ -674,6 +903,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                     + formatNumber(value.max()) + " · " + formatNumber(value.precision());
             case BoolParam ignored -> "bool";
             case StringParam value -> "string · " + value.maxLen();
+            case SelectParam value -> "select · " + value.options().size() + " 项";
             case KeyParam value -> value.allowed().isEmpty()
                     ? "key · 键盘 / 鼠标"
                     : "key · " + String.join(" / ", value.allowed());
@@ -814,10 +1044,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                 return (int) Math.max(intParam.min(), Math.min(intParam.max(), rounded));
             }
             FloatParam floatParam = (FloatParam) schema;
-            double precision = floatParam.precision();
-            double rounded = Math.round(raw / precision) * precision;
-            float clamped = (float) Math.max(floatParam.min(), Math.min(floatParam.max(), rounded));
-            return schema.validate(clamped);
+            return floatParam.quantize(raw);
         }
     }
 }

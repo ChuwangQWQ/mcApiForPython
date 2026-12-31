@@ -48,7 +48,7 @@ public final class ParamSchemaParser {
         }
 
         if (start < 0) {
-            return new Result(List.of(), null);
+            return TypedParamParser.parse(lines);
         }
         if (end < 0) {
             return new Result(List.of(), "unterminated __PARAMS__ block");
@@ -118,6 +118,10 @@ public final class ParamSchemaParser {
                     name,
                     defaultElement.getAsString(),
                     optionalInt(definition, name, "max_len", 256));
+            case "select" -> new SelectParam(
+                    name,
+                    defaultElement.getAsString(),
+                    requiredStringArray(definition, name, "options"));
             case "key" -> {
                 Set<String> allowed = new LinkedHashSet<>();
                 JsonElement allowedElement = definition.get("allowed");
@@ -150,6 +154,25 @@ public final class ParamSchemaParser {
             throw new IllegalArgumentException(name + ": missing required field '" + field + "'");
         }
         return element;
+    }
+
+    private static List<String> requiredStringArray(
+            JsonObject object,
+            String name,
+            String field) {
+        JsonElement element = requiredElement(object, name, field);
+        if (!element.isJsonArray()) {
+            throw new IllegalArgumentException(name + ": " + field + " must be an array");
+        }
+        List<String> values = new ArrayList<>();
+        for (JsonElement item : element.getAsJsonArray()) {
+            if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString()) {
+                throw new IllegalArgumentException(
+                        name + ": " + field + " entries must be strings");
+            }
+            values.add(item.getAsString());
+        }
+        return values;
     }
 
     private static int optionalInt(JsonObject object, String name, String field, int fallback) {

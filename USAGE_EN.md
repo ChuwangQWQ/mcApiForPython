@@ -24,6 +24,20 @@ The Windows x64 release JAR includes a trimmed Python 3.14.7 interpreter and the
 - Linux and macOS do not currently bundle an interpreter. Install Python 3.14 and keep the
   `mineclient/` package in the script directory.
 
+## Reload and multiple clients
+
+Press `F12` (rebindable in Minecraft Controls) or click `重载` in the script menu header to:
+
+1. stop every running Python script and close the old Bridge;
+2. check/reinstall the bundled Python runtime and reload `config/pycraft-client.toml`;
+3. start a new Bridge and scan `pyscript/` again;
+4. automatically restart every enabled script when the player is in a world.
+
+The Bridge prefers `[python] bridge_port = 21217`. If another client already uses that port,
+this instance automatically selects a free port. Launched scripts receive the correct actual
+port through `PYCRAFT_PORT`, allowing multiple clients to run side by side. Standalone test
+scripts must set `PYCRAFT_PORT` when connecting to a non-first instance.
+
 ## 1. Quick start
 
 1. Launch the Minecraft NeoForge client. The first launch installs the bundled Python and
@@ -38,6 +52,22 @@ The Windows x64 release JAR includes a trimmed Python 3.14.7 interpreter and the
 ```
 
 Place scripts under `pyscript/` in the game directory:
+
+The script menu appearance can be adjusted in the `[ui]` section of
+`config/pycraft-client.toml`:
+
+```toml
+[ui]
+panel_max_width = 940
+panel_max_height = 660
+sidebar_width = 188
+sidebar_width_compact = 150
+card_height = 52
+font_scale = 0.90
+```
+
+Restart the client after editing. `card_height` accepts `48-96` and `font_scale` accepts
+`0.75-1.20`.
 
 ```text
 pyscript/
@@ -78,19 +108,16 @@ to create a `Connection` or write their own `while True` loop.
 ## 3. Script with parameters
 
 ```python
-# __PARAMS__
-# {
-#   "enabled": {"type": "bool", "default": true},
-#   "delay":   {"type": "float", "default": 0.05, "min": 0.01, "max": 0.5, "precision": 0.01}
-# }
-# __END_PARAMS__
+from mineclient import TYPES, loop, params, right_click, register, sleep
 
-from mineclient import loop, params, right_click, register, sleep
 
-live = params.register(
-    enabled=True,
-    delay=0.05,
-)
+class PARAM:
+    enabled: TYPES.BOOL = True
+    delay: TYPES.FLOAT[0.01, 0.5] = 0.05
+    mode: TYPES.SELECT["Fast", "Precise"] = "Fast"
+
+
+live = params.register(PARAM)
 
 
 def on_side():
@@ -105,6 +132,8 @@ register(on_side, "前侧键")
 loop()
 ```
 
+The legacy `# __PARAMS__` comment JSON remains supported whenever the file does not use
+`class PARAM`.
 Values can be changed dynamically from the parameter panel. `loop()` calls
 `params.poll_updates()` automatically, so the handler sees new values on its next run.
 
@@ -117,21 +146,37 @@ config/pycraft/pyscript_params.toml
 
 ## 4. Parameter types
 
+```python
+class PARAM:
+    switch: TYPES.BOOL = True
+    count: TYPES.INT[1, 100] = 10
+    speed: TYPES.FLOAT[0.1, 5.0, 0.1] = 1.0
+    title: TYPES.STRING[32] = "demo"
+    trigger: TYPES.KEY["W", "A", "S", "D"] = "W"
+    mode: TYPES.SELECT["Fast", "Balanced", "Precise"] = "Balanced"
+```
+
+- `TYPES.INT`: no arguments or `[min, max]`.
+- `TYPES.FLOAT`: no arguments, `[min, max]`, or `[min, max, precision]`; precision defaults to
+  `0.01`.
+- `TYPES.BOOL`: switch; no arguments.
+- `TYPES.STRING`: no arguments or `[max_len]`; defaults to `256`.
+- `TYPES.KEY`: no arguments or `[allowed_key_1, allowed_key_2, ...]`.
+- `TYPES.SELECT`: at least one string option, for example
+  `["Fast", "Balanced", "Precise"]`.
+
+Legacy JSON definitions remain unchanged:
+
 ```json
 {
   "switch":  {"type": "bool", "default": true},
   "count":   {"type": "int", "default": 10, "min": 1, "max": 100},
   "speed":   {"type": "float", "default": 1.0, "min": 0.1, "max": 5.0, "precision": 0.1},
   "title":   {"type": "string", "default": "demo", "max_len": 32},
-  "trigger": {"type": "key", "default": "W", "allowed": ["W", "A", "S", "D"]}
+  "trigger": {"type": "key", "default": "W", "allowed": ["W", "A", "S", "D"]},
+  "mode":    {"type": "select", "default": "Balanced", "options": ["Fast", "Balanced", "Precise"]}
 }
 ```
-
-- `int`: integer slider or range.
-- `float`: slider aligned to `precision`.
-- `bool`: switch.
-- `string`: text input limited by `max_len`.
-- `key`: keyboard/mouse binding capture with optional `allowed`.
 
 While capturing a `key`:
 
@@ -549,13 +594,55 @@ The Bridge reader must already be running. They can be used directly inside
 `register_loop()`, `register_tick()`, or compact event handlers. Explicit `Connection`
 scripts must call `start_reader()` first.
 
-Rendering scenes and chat events can still use the runner-provided default connection:
+Declarative scene rendering is built into `mineclient.render` and is also exported from the
+package root. It uses the runner-provided default connection automatically, so scripts do not
+need to send raw `render` protocol messages:
+
+```python
+from mineclient import clear_scene, rect, rect_outline, set_scene, text
+
+set_scene([
+    rect(10, 10, 220, 54, "#000000AA"),
+    rect_outline(10, 10, 220, 54, "#8F7CFFAA"),
+    text(20, 18, "Hello from simplified API", "#FFFFFFFF"),
+    text(20, 36, "Rendered by mineclient.render", "#AAAAAAFF"),
+])
+
+# Replace or clear the complete scene
+clear_scene()
+```
+
+Available functions: `set_scene`, `clear_scene`, `rect`, `rect_outline` (alias `outline`),
+`gradient`, `text`, `line`, `item`, and `image`. Every function accepts `connection=...`, so
+explicit connections are supported too.
+
+### Sending chat messages and commands
+
+```python
+from mineclient import send_chat, send_command
+
+send_chat("Hello from a player chat message")
+send_command("say This is a server command")
+send_command("/say A leading slash is also accepted")
+```
+
+- `send_chat()` sends ordinary chat only, accepts at most 256 UTF-16 code units, and cannot
+  start with `/`.
+- `send_command()` sends a command, accepts an optional leading `/`, and accepts at most 32500
+  UTF-16 code units.
+- Empty content, newlines, and other control characters are rejected.
+- Commands remain subject to server permissions and command rules.
+- Sending has no ACK for the server-side result; use chat events or state when a result is
+  needed.
+
+Chat event listeners can still use the runner-provided default connection:
 
 ```python
 from mineclient import get_default_connection
 
 connection = get_default_connection()
-connection.send({"type": "render", "action": "clear"})
+connection.set_handler("event", lambda message: print(message, flush=True))
+connection.start_reader()
 ```
 
 To manage a connection yourself:
@@ -584,7 +671,7 @@ connection.set_handler("shutdown", lambda _message: stop.set())
 connection.start_reader()
 ```
 
-For all state fields, rendering elements, and chat event formats, see
+For all state fields, rendering element arguments, and chat event formats, see
 [`helper_EN.md`](helper_EN.md).
 
 ## 15. Troubleshooting
@@ -631,10 +718,22 @@ lock.
 3. `mineclient/` is treated as a framework directory and is not displayed.
 4. Check the client log for script scan and WatchService messages.
 
+### Where are the logs
+
+PyCraft's own logs and script output are written only to:
+
+```text
+<gameDir>/logs/pycraft.log
+```
+
+They are no longer written to `latest.log`, `debug.log`, or the Minecraft console. Logs roll
+daily and keep up to 10 compressed archives.
+
 ## 16. Further reading
 
 - [`helper_EN.md`](helper_EN.md): complete Python API and protocol reference.
 - [`pyscript/demo_all_api.py`](pyscript/demo_all_api.py): full compact API demo.
+- [`pyscript/cps_overlay.py`](pyscript/cps_overlay.py): rolling left/right CPS overlay example.
 - [`pyscript/clicker.py`](pyscript/clicker.py): auto clicker example.
 - [`pyscript/_dynamic_param_test.py`](pyscript/_dynamic_param_test.py): dynamic parameter example.
 - [`pyscript/_event_api_test.py`](pyscript/_event_api_test.py): minimal event API example.

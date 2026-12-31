@@ -25,6 +25,7 @@ import net.minecraft.resources.Identifier;
 final class ModernTextRenderer {
     private static final int MAX_CACHED_TEXTURES = 320;
     private static final AtomicLong TEXTURE_SEQUENCE = new AtomicLong();
+    private static float fontScale = 1.0F;
     private static final Font BASE_FONT = loadFont();
     private static final BufferedImage MEASURE_IMAGE =
             new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
@@ -47,11 +48,15 @@ final class ModernTextRenderer {
     private ModernTextRenderer() {
     }
 
+    static void setFontScale(float scale) {
+        fontScale = Math.max(0.75F, Math.min(1.20F, scale));
+    }
+
     static int textWidth(String value, ModernUi.TextSize size, boolean bold) {
         if (value == null || value.isEmpty()) {
             return 0;
         }
-        MeasureKey key = new MeasureKey(value, size, bold);
+        MeasureKey key = new MeasureKey(value, size, bold, fontScalePercent());
         Integer cached = WIDTH_CACHE.get(key);
         if (cached != null) {
             return cached;
@@ -74,7 +79,7 @@ final class ModernTextRenderer {
         }
 
         int scale = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
-        TextKey key = new TextKey(value, size, bold, argb, scale);
+        TextKey key = new TextKey(value, size, bold, argb, scale, fontScalePercent());
         CachedText cached = TEXTURE_CACHE.get(key);
         if (cached == null) {
             cached = createTexture(key);
@@ -102,11 +107,12 @@ final class ModernTextRenderer {
     }
 
     private static CachedText createTexture(TextKey key) {
-        Rectangle2D bounds = fontFor(key.size(), key.bold())
+        float textScale = key.fontScalePercent() / 100.0F;
+        Rectangle2D bounds = fontFor(key.size(), key.bold(), textScale)
                 .getStringBounds(key.text(), MEASURE_GRAPHICS.getFontRenderContext());
         int advanceWidth = Math.max(1, (int) Math.ceil(bounds.getWidth()));
         int logicalTextureWidth = advanceWidth + 2;
-        int logicalHeight = key.size().lineHeight;
+        int logicalHeight = Math.max(1, (int) Math.ceil(key.size().lineHeight * textScale));
         int pixelWidth = logicalTextureWidth * key.scale();
         int pixelHeight = logicalHeight * key.scale();
 
@@ -114,7 +120,7 @@ final class ModernTextRenderer {
         Graphics2D graphics = createGraphics(image);
         try {
             graphics.scale(key.scale(), key.scale());
-            Font font = fontFor(key.size(), key.bold());
+            Font font = fontFor(key.size(), key.bold(), textScale);
             graphics.setFont(font);
             FontMetrics metrics = graphics.getFontMetrics();
             float baseline = (logicalHeight - metrics.getAscent() - metrics.getDescent()) / 2.0F
@@ -164,14 +170,23 @@ final class ModernTextRenderer {
     }
 
     private static int measure(String value, ModernUi.TextSize size, boolean bold) {
-        Font font = fontFor(size, bold);
+        Font font = fontFor(size, bold, fontScalePercent() / 100.0F);
         return Math.max(
                 1,
                 (int) Math.ceil(font.getStringBounds(value, MEASURE_GRAPHICS.getFontRenderContext()).getWidth()));
     }
 
-    private static Font fontFor(ModernUi.TextSize size, boolean bold) {
-        return BASE_FONT.deriveFont(bold ? Font.BOLD : Font.PLAIN, size.pixelSize);
+    private static Font fontFor(
+            ModernUi.TextSize size,
+            boolean bold,
+            float textScale) {
+        return BASE_FONT.deriveFont(
+                bold ? Font.BOLD : Font.PLAIN,
+                size.pixelSize * textScale);
+    }
+
+    private static int fontScalePercent() {
+        return Math.round(fontScale * 100.0F);
     }
 
     private static Graphics2D createGraphics(BufferedImage image) {
@@ -219,7 +234,11 @@ final class ModernTextRenderer {
         }
     }
 
-    private record MeasureKey(String text, ModernUi.TextSize size, boolean bold) {
+    private record MeasureKey(
+            String text,
+            ModernUi.TextSize size,
+            boolean bold,
+            int fontScalePercent) {
     }
 
     private record TextKey(
@@ -227,7 +246,8 @@ final class ModernTextRenderer {
             ModernUi.TextSize size,
             boolean bold,
             int argb,
-            int scale) {
+            int scale,
+            int fontScalePercent) {
     }
 
     private record CachedText(

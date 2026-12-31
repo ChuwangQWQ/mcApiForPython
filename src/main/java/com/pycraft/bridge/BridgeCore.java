@@ -1,6 +1,7 @@
 package com.pycraft.bridge;
 
 import com.pycraft.PyCraft;
+import com.pycraft.client.chat.ChatSender;
 import com.pycraft.client.data.StateReader;
 import com.pycraft.client.input.InputInjector;
 import com.pycraft.client.input.KeyNames;
@@ -62,9 +63,7 @@ public final class BridgeCore {
         try {
             settings = BridgeConfig.loadSettings(FMLPaths.GAMEDIR.get());
 
-            ServerSocket newServer = new ServerSocket();
-            newServer.setReuseAddress(true);
-            newServer.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), LISTEN_PORT), 50);
+            ServerSocket newServer = bindServer(settings.preferredPort());
             server = newServer;
 
             ioExecutor = Executors.newThreadPerTaskExecutor(
@@ -433,6 +432,20 @@ public final class BridgeCore {
                             action,
                             () -> InputInjector.injectMouseButton(button, state));
                 }
+                case "chat" -> {
+                    String text = requireString(message, "text");
+                    scheduleInjection(
+                            connection,
+                            action,
+                            () -> ChatSender.sendMessage(text));
+                }
+                case "command" -> {
+                    String command = requireString(message, "command");
+                    scheduleInjection(
+                            connection,
+                            action,
+                            () -> ChatSender.sendCommand(command));
+                }
                 case "set_rotation" -> {
                     float yaw = requireFloat(message, "yaw");
                     float pitch = requireFloat(message, "pitch");
@@ -512,6 +525,11 @@ public final class BridgeCore {
                 .orElseThrow(() -> new IllegalArgumentException(field + " must be an integer"));
     }
 
+    private static String requireString(JsonObject message, String field) {
+        return Protocol.string(message, field)
+                .orElseThrow(() -> new IllegalArgumentException(field + " must be a string"));
+    }
+
     private static float requireFloat(JsonObject message, String field) {
         JsonElement element = message.get(field);
         if (element == null
@@ -532,6 +550,39 @@ public final class BridgeCore {
 
     private void handleRender(ClientConnection connection, JsonObject message) {
         RenderController.INSTANCE.handleRenderMessage(connection.scriptForLog(), message);
+    }
+
+    private static ServerSocket bindServer(int preferredPort) throws IOException {
+        if (preferredPort > 0) {
+            try {
+                return createBoundServer(preferredPort);
+            } catch (IOException exception) {
+                PyCraft.LOGGER.warn(
+                        "Preferred Bridge port {} is unavailable; selecting an available port: {}",
+                        preferredPort,
+                        exception.getMessage());
+            }
+        }
+        return createBoundServer(0);
+    }
+
+    private static ServerSocket createBoundServer(int port) throws IOException {
+        ServerSocket socket = new ServerSocket();
+        String operatingSystem = System.getProperty("os.name", "");
+        socket.setReuseAddress(!operatingSystem.toLowerCase(java.util.Locale.ROOT).contains("win"));
+        try {
+            socket.bind(
+                    new InetSocketAddress(InetAddress.getByName("127.0.0.1"), port),
+                    50);
+            return socket;
+        } catch (IOException exception) {
+            try {
+                socket.close();
+            } catch (IOException ignored) {
+                // Preserve the bind failure.
+            }
+            throw exception;
+        }
     }
 
     private void sendResponse(ClientConnection connection, int id, Object result) {

@@ -3,10 +3,13 @@ package com.pycraft.bridge;
 import com.pycraft.PyCraft;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -53,21 +56,32 @@ public final class BundledPythonRuntime {
 
         try {
             Files.createDirectories(runtimeDirectory);
-            try (InputStream archive = BundledPythonRuntime.class.getResourceAsStream(PYTHON_BUNDLE)) {
-                if (archive == null) {
-                    throw new IOException("Missing resource " + PYTHON_BUNDLE);
+            Path lockFile = runtimeDirectory.getParent().resolve("python-win64.install.lock");
+            try (FileChannel channel = FileChannel.open(
+                    lockFile,
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.WRITE);
+                    FileLock ignored = channel.lock()) {
+                if (Files.isRegularFile(executable)
+                        && installedVersionMatches(marker, expectedVersion)) {
+                    return executable;
                 }
-                extractZip(archive, runtimeDirectory);
+                try (InputStream archive = BundledPythonRuntime.class.getResourceAsStream(PYTHON_BUNDLE)) {
+                    if (archive == null) {
+                        throw new IOException("Missing resource " + PYTHON_BUNDLE);
+                    }
+                    extractZip(archive, runtimeDirectory);
+                }
+                Files.writeString(marker, expectedVersion + System.lineSeparator(), StandardCharsets.UTF_8);
+                if (!Files.isRegularFile(executable)) {
+                    throw new IOException("Bundled archive did not contain python.exe");
+                }
+                PyCraft.LOGGER.info(
+                        "Installed bundled Python runtime {} at {}",
+                        expectedVersion,
+                        runtimeDirectory);
+                return executable;
             }
-            Files.writeString(marker, expectedVersion + System.lineSeparator(), StandardCharsets.UTF_8);
-            if (!Files.isRegularFile(executable)) {
-                throw new IOException("Bundled archive did not contain python.exe");
-            }
-            PyCraft.LOGGER.info(
-                    "Installed bundled Python runtime {} at {}",
-                    expectedVersion,
-                    runtimeDirectory);
-            return executable;
         } catch (IOException exception) {
             PyCraft.LOGGER.error(
                     "Failed to install bundled Python runtime at {}",

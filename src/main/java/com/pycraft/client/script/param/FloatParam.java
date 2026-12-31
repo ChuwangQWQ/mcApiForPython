@@ -1,6 +1,8 @@
 package com.pycraft.client.script.param;
 
 import com.google.gson.JsonObject;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 public record FloatParam(
         String name,
@@ -63,6 +65,16 @@ public record FloatParam(
         return json;
     }
 
+    public float quantize(double raw) {
+        if (!Double.isFinite(raw)) {
+            throw new IllegalArgumentException(name + ": value must be finite");
+        }
+        double clamped = Math.max(min, Math.min(max, raw));
+        float rounded = roundToPrecision((float) clamped, precision);
+        float bounded = Math.max(min, Math.min(max, rounded));
+        return (float) validate(bounded);
+    }
+
     private float parse(Object raw) {
         if (raw == null) {
             throw new IllegalArgumentException(name + ": value is required");
@@ -87,16 +99,24 @@ public record FloatParam(
     }
 
     private static float validatePrecision(String name, float value, float precision) {
-        float ratio = value / precision;
-        if (!Float.isFinite(ratio)) {
+        if (!Float.isFinite(value / precision)) {
             throw new IllegalArgumentException(name + ": value or precision is too large");
         }
-        float rounded = Math.round(ratio) * precision;
+        float rounded = roundToPrecision(value, precision);
         float tolerance = Math.max(1.0E-6F * precision, 1.0E-6F);
         if (Math.abs(value - rounded) > tolerance) {
             throw new IllegalArgumentException(
                     name + ": not aligned to precision " + precision + ": " + value);
         }
         return rounded;
+    }
+
+    private static float roundToPrecision(float value, float precision) {
+        BigDecimal decimalValue = new BigDecimal(Float.toString(value));
+        BigDecimal decimalPrecision = new BigDecimal(Float.toString(precision));
+        return decimalValue
+                .divide(decimalPrecision, 0, RoundingMode.HALF_UP)
+                .multiply(decimalPrecision)
+                .floatValue();
     }
 }

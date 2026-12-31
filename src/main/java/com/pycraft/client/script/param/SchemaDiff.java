@@ -83,6 +83,7 @@ public final class SchemaDiff {
             case IntParam ignored when oldValue instanceof Number number -> number.intValue();
             case StringParam ignored when oldValue instanceof String string -> string;
             case KeyParam ignored when oldValue instanceof String string -> string;
+            case SelectParam ignored when oldValue instanceof String string -> string;
             case BoolParam ignored when oldValue instanceof Boolean bool -> bool;
             default -> oldValue;
         };

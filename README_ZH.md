@@ -60,14 +60,39 @@ Linux 和 macOS 当前不内置解释器，需要系统 Python 以及脚本目�
 [python]
 executable = ""
 script_dir = "pyscript"
+bridge_port = 21217
 connect_timeout_ms = 10000
 
 [debug]
 protocol = false
 auto_start_script = ""
+
+[ui]
+panel_max_width = 940
+panel_max_height = 660
+sidebar_width = 188
+sidebar_width_compact = 150
+card_height = 52
+font_scale = 0.90
 ```
 
-`auto_start_script` 是用于开发测试的可选入口，通常应保持为空。
+`auto_start_script` 是用于开发测试的可选入口，通常应保持为空。`[ui]` 用于控制脚本菜单
+尺寸、侧栏宽度、折叠卡片高度和文字比例；修改后重启客户端生效。
+
+`bridge_port` 是首选的本机监听端口。如果端口已经被另一个客户端占用，PyCraft 会自动为当前
+实例选择空闲端口。每个启动的脚本都会通过 `PYCRAFT_PORT` 获取所属实例的实际端口，因此
+多个客户端可以同时运行。
+
+## 日志
+
+PyCraft 独占 `pycraft` Log4j logger，日志只会写入：
+
+```text
+<游戏目录>/logs/pycraft.log
+```
+
+日志按天轮转，最多保留 10 个压缩归档。PyCraft logger 事件不会再传播到 `latest.log`、
+`debug.log` 或 Minecraft 控制台。
 
 ## Bridge 冒烟测试
 
@@ -78,7 +103,7 @@ Python 进程；脚本应持续保存需要持久化的数据，不要依赖正�
 客户端日志应包含：
 
 ```text
-Bridge listening on 127.0.0.1:21217
+Bridge listening on 127.0.0.1:<实际端口>
 [py:_echo_test] hello_ok: {'type': 'hello_ok', 'script': '_echo_test'}
 [py:_echo_test] pong: {'type': 'response', 'id': 1, 'result': {'ok': True, 'pong': ...}}
 [py:_echo_test] state: {'type': 'response', 'id': 2, 'result': {}}
@@ -98,7 +123,7 @@ Bridge listening on 127.0.0.1:21217
 
 ## 状态读取测试
 
-Bridge 固定监听本机端口 `21217`。进入世界后运行：
+Bridge 首选本机端口 `21217`，冲突时会自动切换到其他空闲端口。进入世界后运行：
 
 ```powershell
 & 'C:\Python314\python.exe' .\pyscript\_state_test.py
@@ -142,7 +167,27 @@ Bridge 固定监听本机端口 `21217`。进入世界后运行：
 
 ## 脚本参数
 
-脚本可在开头或顶层注释块中声明可编辑参数：
+推荐使用顶层 `PARAM` 类和 `TYPES` 注解声明参数：
+
+```python
+from mineclient import TYPES, params
+
+class PARAM:
+    enabled: TYPES.BOOL = True
+    delay: TYPES.FLOAT[0.10, 10.00] = 0.5
+    count: TYPES.INT[1, 100] = 10
+    title: TYPES.STRING[32] = "demo"
+    hotkey: TYPES.KEY["W", "A", "S", "D"] = "W"
+    mode: TYPES.SELECT["快速", "均衡", "精准"] = "均衡"
+
+live = params.register(PARAM)
+```
+
+`TYPES.FLOAT` 支持 `[min, max]` 或 `[min, max, precision]`，默认精度为 `0.01`。不写方括号
+表示使用完整范围。`TYPES.INT`、`TYPES.STRING`、`TYPES.KEY` 和 `TYPES.SELECT` 同样
+支持对应范围、长度、允许按键或选项列表。
+
+没有使用 `class PARAM` 时，旧版 `# __PARAMS__` JSON 格式仍完全支持：
 
 ```python
 # __PARAMS__
@@ -151,14 +196,16 @@ Bridge 固定监听本机端口 `21217`。进入世界后运行：
 #   "count": {"type": "int", "default": 10, "min": 1, "max": 100},
 #   "enabled": {"type": "bool", "default": true},
 #   "name": {"type": "string", "default": "default", "max_len": 32},
-#   "hotkey": {"type": "key", "default": "W"}
+#   "hotkey": {"type": "key", "default": "W"},
+#   "mode": {"type": "select", "default": "均衡", "options": ["快速", "均衡", "精准"]}
 # }
 # __END_PARAMS__
 ```
 
 右键脚本卡片可编辑参数。数值使用滑块，布尔值使用开关，字符串使用文本框，`key` 类型会
-捕获下一次键盘或鼠标输入。参数经过校验并保存到
-`config/pycraft/pyscript_params.toml`；非法值不会覆盖之前保存的有效值。
+捕获下一次键盘或鼠标输入，`select` 类型会展开下拉框。参数经过校验并保存到
+`config/pycraft/pyscript_params.toml`；非法值不会覆盖之前保存的有效值。如果同一文件同时
+存在两种声明，旧版 `# __PARAMS__` 块优先。
 
 ## 动态参数
 
@@ -169,13 +216,17 @@ Java 进程管理器通过 `python -m mineclient.runner` 启动脚本。新进�
 脚本可在主循环中注册并轮询参数以启用动态更新：
 
 ```python
+import os
 import threading
 from mineclient import params
 from mineclient.connection import Connection
 
 live = params.register(speed=1.0, count=10)
 stop = threading.Event()
-connection = Connection(port=21217, script="_dynamic_param_test")
+connection = Connection(
+    port=int(os.environ["PYCRAFT_PORT"]),
+    script=os.environ["PYCRAFT_SCRIPT"],
+)
 connection.set_handler(
     "set_param",
     lambda message: params.apply_external(message.get("name"), message.get("value")),
@@ -228,6 +279,53 @@ min_cps      default 8,  range 1-50
 
 `ESC` 可取消绑定捕获。捕获到不在 `allowed` 中的按键时，会拒绝新值并保留旧值。玩家进入
 世界后，已启用的脚本会自动启动。
+
+## 重载 PyCraft
+
+按 `F12`（可在 Minecraft 控制设置中重新绑定），或点击脚本菜单标题栏的“重载”按钮，
+即可在不重启 Minecraft 的情况下重载 PyCraft。重载会：
+
+- 停止所有当前 Python 进程并关闭旧 Bridge；
+- 重新安装内置运行库并重新读取 `pycraft-client.toml`；
+- 启动新 Bridge，并重新扫描 `pyscript/`；
+- 如果玩家正在世界中，自动恢复所有已启用脚本。
+
+它刷新的是 PyCraft 后端与脚本服务，不会退出或重建 Minecraft 世界。
+
+## 简化渲染 API
+
+无需自行管理 `Connection`，即可组合并发送渲染场景：
+
+```python
+from mineclient import clear_scene, rect, rect_outline, set_scene, text
+
+set_scene([
+    rect(10, 10, 220, 54, "#000000AA"),
+    rect_outline(10, 10, 220, 54, "#8F7CFFAA"),
+    text(20, 18, "PyCraft", "#FFFFFFFF"),
+])
+
+clear_scene()
+```
+
+包顶层还导出 `gradient`、`line`、`item` 和 `image` 元素构造函数。所有函数都支持
+`connection=...`，可用于显式连接脚本。
+
+## 发送聊天和指令
+
+可以直接让当前玩家发送聊天消息和指令：
+
+```python
+from mineclient import send_chat, send_command
+
+send_chat("你好，这是来自 PyCraft 的消息")
+send_command("say 这是来自 PyCraft 的服务器指令")
+send_command("/say 前导斜杠可以省略")
+```
+
+`send_chat()` 不接受以 `/` 开头的文本。`send_command()` 同时接受
+`send_command("say ...")` 和 `send_command("/say ...")`。两者都会检查内容和长度，在
+Minecraft 主线程发送，并继续受服务器权限和正常命令规则限制。
 
 ## 极简事件 API
 

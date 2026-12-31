@@ -1,4 +1,5 @@
 {
   "key.category.pycraft.scripts": "PyCraft",
-  "key.pycraft.open_script_menu": "Open Script Menu"
+  "key.pycraft.open_script_menu": "Open Script Menu",
+  "key.pycraft.reload_mod": "Reload PyCraft (Refresh Server)"
 }

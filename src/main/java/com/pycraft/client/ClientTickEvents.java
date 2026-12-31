@@ -3,6 +3,7 @@ package com.pycraft.client;
 import com.pycraft.PyCraft;
 import com.pycraft.bridge.BridgeCore;
 import com.pycraft.bridge.Protocol;
+import com.pycraft.client.PyCraftReloader;
 import com.pycraft.client.input.VirtualInput;
 import com.pycraft.client.script.OpenMenuKeyMapping;
 import com.pycraft.client.script.PyScriptScreen;
@@ -24,6 +25,12 @@ public final class ClientTickEvents {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
+        while (OpenMenuKeyMapping.RELOAD_MOD.consumeClick()) {
+            boolean reopenMenu = minecraft.screen instanceof PyScriptScreen;
+            if (PyCraftReloader.reload(minecraft) && reopenMenu) {
+                minecraft.setScreen(new PyScriptScreen());
+            }
+        }
         while (OpenMenuKeyMapping.OPEN_MENU.consumeClick()) {
             if (minecraft.screen == null) {
                 minecraft.setScreen(new PyScriptScreen());

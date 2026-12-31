@@ -18,6 +18,19 @@ Windows x64 发布版 JAR 已内置精简的 Python 3.14.7 解释器和完整的
 - Linux/macOS 当前不内置解释器，仍需要准备 Python 3.14 和脚本目录中的
   `mineclient/`。
 
+## 重载与多开
+
+按 `F12`（可在 Minecraft 控制设置中重新绑定）或点击脚本菜单标题栏的“重载”按钮，会：
+
+1. 停止所有正在运行的 Python 脚本和旧 Bridge；
+2. 重新检查内置 Python 运行库并重新读取 `config/pycraft-client.toml`；
+3. 启动新 Bridge 并重新扫描 `pyscript/`；
+4. 玩家位于世界中时，自动重启所有已启用脚本。
+
+Bridge 首选 `[python] bridge_port = 21217`。如果该端口已被另一个客户端占用，当前实例会
+自动选择空闲端口；脚本仍会自动获得正确的 `PYCRAFT_PORT`。因此可以在同一台电脑上多开
+多个客户端。独立测试脚本如需连接非首个实例，请手动设置对应的 `PYCRAFT_PORT`。
+
 ## 1. 快速开始
 
 1. 启动 Minecraft NeoForge 客户端；首次启动会自动安装内置 Python 和教程。
@@ -31,6 +44,21 @@ Windows x64 发布版 JAR 已内置精简的 Python 3.14.7 解释器和完整的
 ```
 
 脚本文件放在游戏运行目录的 `pyscript/` 下：
+
+脚本菜单的外观可以在 `config/pycraft-client.toml` 的 `[ui]` 中调整：
+
+```toml
+[ui]
+panel_max_width = 940
+panel_max_height = 660
+sidebar_width = 188
+sidebar_width_compact = 150
+card_height = 52
+font_scale = 0.90
+```
+
+修改配置后重启客户端生效。`card_height` 范围为 `48–96`，`font_scale` 范围为
+`0.75–1.20`。
 
 ```text
 pyscript/
@@ -70,19 +98,16 @@ loop()
 ## 3. 带参数的脚本
 
 ```python
-# __PARAMS__
-# {
-#   "enabled": {"type": "bool", "default": true},
-#   "delay":   {"type": "float", "default": 0.05, "min": 0.01, "max": 0.5, "precision": 0.01}
-# }
-# __END_PARAMS__
+from mineclient import TYPES, loop, params, right_click, register, sleep
 
-from mineclient import loop, params, right_click, register, sleep
 
-live = params.register(
-    enabled=True,
-    delay=0.05,
-)
+class PARAM:
+    enabled: TYPES.BOOL = True
+    delay: TYPES.FLOAT[0.01, 0.5] = 0.05
+    mode: TYPES.SELECT["快速", "精准"] = "快速"
+
+
+live = params.register(PARAM)
 
 
 def on_side():
@@ -97,6 +122,7 @@ register(on_side, "前侧键")
 loop()
 ```
 
+旧版 `# __PARAMS__` 注释 JSON 仍然支持；如果文件里没有 `class PARAM`，会按原方式解析。
 参数面板中可以动态修改值。`loop()` 会自动调用 `params.poll_updates()`，handler 下一次执行时即可读到新值。
 
 左侧选择脚本，右键脚本卡片展开参数面板，再次右键收回。参数修改会自动保存到：
@@ -107,21 +133,35 @@ config/pycraft/pyscript_params.toml
 
 ## 4. 参数类型
 
+```python
+class PARAM:
+    switch: TYPES.BOOL = True
+    count: TYPES.INT[1, 100] = 10
+    speed: TYPES.FLOAT[0.1, 5.0, 0.1] = 1.0
+    title: TYPES.STRING[32] = "demo"
+    trigger: TYPES.KEY["W", "A", "S", "D"] = "W"
+    mode: TYPES.SELECT["快速", "均衡", "精准"] = "均衡"
+```
+
+- `TYPES.INT`：无参数或 `[min, max]`。
+- `TYPES.FLOAT`：无参数、`[min, max]` 或 `[min, max, precision]`；默认精度 `0.01`。
+- `TYPES.BOOL`：开关，不接受参数。
+- `TYPES.STRING`：无参数或 `[max_len]`，默认长度 `256`。
+- `TYPES.KEY`：无参数或 `[允许键1, 允许键2, ...]`。
+- `TYPES.SELECT`：必须提供至少一个字符串选项，例如 `["快速", "均衡", "精准"]`。
+
+旧版 JSON 类型定义仍保持原字段：
+
 ```json
 {
   "switch":  {"type": "bool", "default": true},
   "count":   {"type": "int", "default": 10, "min": 1, "max": 100},
   "speed":   {"type": "float", "default": 1.0, "min": 0.1, "max": 5.0, "precision": 0.1},
   "title":   {"type": "string", "default": "demo", "max_len": 32},
-  "trigger": {"type": "key", "default": "W", "allowed": ["W", "A", "S", "D"]}
+  "trigger": {"type": "key", "default": "W", "allowed": ["W", "A", "S", "D"]},
+  "mode":    {"type": "select", "default": "均衡", "options": ["快速", "均衡", "精准"]}
 }
 ```
-
-- `int`：整数滑块或范围。
-- `float`：按 `precision` 对齐的滑块。
-- `bool`：开关。
-- `string`：文本输入，受 `max_len` 限制。
-- `key`：键鼠绑定捕获，支持 `allowed`。
 
 `key` 捕获时：
 
@@ -519,13 +559,50 @@ if player.get("available"):
 
 这些函数需要在 Bridge reader 启动后调用。放进 `register_loop()`、`register_tick()` 或简化事件 handler 中即可直接使用；显式 `Connection` 脚本应先调用 `start_reader()`。
 
-渲染场景和聊天事件仍可使用 runner 提供的默认 `Connection`：
+声明式场景渲染已内置在 `mineclient.render`，顶层同样直接导出。它会自动使用 runner 的默认
+连接，不需要手写 `render` 协议消息：
+
+```python
+from mineclient import clear_scene, rect, rect_outline, set_scene, text
+
+set_scene([
+    rect(10, 10, 220, 54, "#000000AA"),
+    rect_outline(10, 10, 220, 54, "#8F7CFFAA"),
+    text(20, 18, "Hello from simplified API", "#FFFFFFFF"),
+    text(20, 36, "Rendered by mineclient.render", "#AAAAAAFF"),
+])
+
+# 全量更新或清除场景
+clear_scene()
+```
+
+可用函数：`set_scene`、`clear_scene`、`rect`、`rect_outline`（别名 `outline`）、`gradient`、
+`text`、`line`、`item`、`image`。所有函数都支持 `connection=...`，显式连接脚本也可使用。
+
+### 发送聊天消息与指令
+
+```python
+from mineclient import send_chat, send_command
+
+send_chat("你好，这是一条玩家聊天消息")
+send_command("say 这是一条服务器指令")
+send_command("/say 前导斜杠也可以")
+```
+
+- `send_chat()` 只发送普通聊天，最长 256 个 UTF-16 单元，不能以 `/` 开头。
+- `send_command()` 发送指令，`/` 可省略，最长 32500 个 UTF-16 单元。
+- 不允许空消息、换行或其他控制字符。
+- 指令仍受服务器权限和命令规则限制。
+- 发送没有服务器执行结果的 ACK；需要结果时应读取聊天事件或状态。
+
+聊天事件监听仍可使用 runner 提供的默认 `Connection`：
 
 ```python
 from mineclient import get_default_connection
 
 connection = get_default_connection()
-connection.send({"type": "render", "action": "clear"})
+connection.set_handler("event", lambda message: print(message, flush=True))
+connection.start_reader()
 ```
 
 如果需要自己管理连接：
@@ -554,7 +631,7 @@ connection.set_handler("shutdown", lambda _message: stop.set())
 connection.start_reader()
 ```
 
-完整状态字段、渲染元素和聊天事件格式见 [`helper.md`](helper.md)。
+完整状态字段、渲染元素参数和聊天事件格式见 [`helper.md`](helper.md)。
 
 ## 15. 常见问题
 
@@ -595,10 +672,22 @@ connection.start_reader()
 3. `mineclient/` 属于框架目录，不会显示。
 4. 查看客户端日志中的脚本扫描和 WatchService 信息。
 
+### 日志在哪里
+
+PyCraft 自己的日志和脚本输出只会写入：
+
+```text
+<游戏目录>/logs/pycraft.log
+```
+
+它们不会再写入 `latest.log`、`debug.log` 或 Minecraft 控制台。日志按天轮转，最多保留
+10 个压缩归档。
+
 ## 16. 进一步阅读
 
 - [`helper.md`](helper.md)：完整 Python API 与协议参考。
 - [`pyscript/demo_all_api.py`](pyscript/demo_all_api.py)：简化 API 全功能示范。
+- [`pyscript/cps_overlay.py`](pyscript/cps_overlay.py)：左右键滚动 CPS 悬浮显示示例。
 - [`pyscript/clicker.py`](pyscript/clicker.py)：连点器示例。
 - [`pyscript/_dynamic_param_test.py`](pyscript/_dynamic_param_test.py)：动态参数示例。
 - [`pyscript/_event_api_test.py`](pyscript/_event_api_test.py)：事件 API 最小示例。

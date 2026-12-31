@@ -9,27 +9,32 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import org.lwjgl.glfw.GLFW;
 
 public final class ScriptBrowserWidget extends ObjectSelectionList<ScriptCardRow> {
-    private static final int COLLAPSED_HEIGHT = 60;
-    private static final int PARAMS_HEADING_HEIGHT = 28;
-    private static final int PARAM_ROW_HEIGHT = 50;
-    private static final int PARAM_GAP = 6;
-    private static final int PARAMS_BOTTOM_GAP = 8;
-
     private final Set<String> expandedScripts = new HashSet<>();
+    private final int collapsedHeight;
     private List<ScriptEntry> scripts = List.of();
     private String capturingScript;
     private String capturingParam;
+    private String dropdownScript;
+    private String dropdownParam;
 
-    public ScriptBrowserWidget(int width, int top, int bottom) {
-        super(Minecraft.getInstance(), width, Math.max(COLLAPSED_HEIGHT, bottom - top), top, COLLAPSED_HEIGHT);
+    public ScriptBrowserWidget(int width, int top, int bottom, int collapsedHeight) {
+        super(
+                Minecraft.getInstance(),
+                width,
+                Math.max(collapsedHeight, bottom - top),
+                top,
+                collapsedHeight);
+        this.collapsedHeight = collapsedHeight;
         centerListVertically = false;
     }
 
     public void setScripts(List<ScriptEntry> scripts) {
         cancelCapture();
+        clearDropdown();
         this.scripts = scripts.stream()
                 .sorted(Comparator.comparing(
                         entry -> entry.displayName,
@@ -46,6 +51,7 @@ public final class ScriptBrowserWidget extends ObjectSelectionList<ScriptCardRow
 
     public void persistAll() {
         cancelCapture();
+        clearDropdown();
         persistExpanded(true);
     }
 
@@ -92,6 +98,9 @@ public final class ScriptBrowserWidget extends ObjectSelectionList<ScriptCardRow
         }
         persistExpanded(true);
         cancelCapture();
+        if (entry.scriptName.equals(dropdownScript)) {
+            clearDropdown();
+        }
         if (!expandedScripts.remove(entry.scriptName)) {
             expandedScripts.add(entry.scriptName);
         }
@@ -105,6 +114,60 @@ public final class ScriptBrowserWidget extends ObjectSelectionList<ScriptCardRow
     void cancelCapture() {
         capturingScript = null;
         capturingParam = null;
+    }
+
+    boolean isDropdownOpen(String scriptName, String paramName) {
+        return scriptName.equals(dropdownScript) && paramName.equals(dropdownParam);
+    }
+
+    void toggleDropdown(ScriptEntry entry, String paramName) {
+        cancelCapture();
+        boolean same = isDropdownOpen(entry.scriptName, paramName);
+        clearDropdown();
+        if (!same) {
+            dropdownScript = entry.scriptName;
+            dropdownParam = paramName;
+        }
+        rebuild();
+    }
+
+    void closeDropdown(ScriptEntry entry, String paramName) {
+        if (isDropdownOpen(entry.scriptName, paramName)) {
+            clearDropdown();
+            rebuild();
+        }
+    }
+
+    void dismissDropdown() {
+        if (dropdownScript == null) {
+            return;
+        }
+        clearDropdown();
+        rebuild();
+    }
+
+    private void clearDropdown() {
+        dropdownScript = null;
+        dropdownParam = null;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (dropdownScript != null) {
+            ScriptCardRow openRow = children().stream()
+                    .filter(row -> row.scriptEntry().scriptName.equals(dropdownScript))
+                    .findFirst()
+                    .orElse(null);
+            boolean keepOpen = openRow != null
+                    && openRow.isDropdownInteraction(
+                            dropdownParam,
+                            event.x(),
+                            event.y());
+            if (!keepOpen) {
+                dismissDropdown();
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
     }
 
     private void persistExpanded(boolean acknowledge) {
@@ -139,21 +202,27 @@ public final class ScriptBrowserWidget extends ObjectSelectionList<ScriptCardRow
         clearEntries();
         for (ScriptEntry script : scripts) {
             boolean expanded = expandedScripts.contains(script.scriptName);
-            ScriptCardRow row = new ScriptCardRow(this, script, expanded);
+            ScriptCardRow row = new ScriptCardRow(this, script, expanded, collapsedHeight);
             super.addEntry(row, rowHeight(script, expanded));
         }
         setScrollAmount(previousScroll);
         refreshScrollAmount();
     }
 
-    private static int rowHeight(ScriptEntry entry, boolean expanded) {
+    private int rowHeight(ScriptEntry entry, boolean expanded) {
         if (!expanded || !canExpand(entry)) {
-            return COLLAPSED_HEIGHT;
+            return collapsedHeight;
         }
-        return COLLAPSED_HEIGHT
-                + PARAMS_HEADING_HEIGHT
-                + entry.schema.size() * (PARAM_ROW_HEIGHT + PARAM_GAP)
-                + PARAMS_BOTTOM_GAP;
+        return collapsedHeight
+                + ParamLayout.HEADING_HEIGHT
+                + entry.schema.stream()
+                        .mapToInt(schema -> ParamLayout.ROW_HEIGHT
+                                + ParamLayout.ROW_GAP
+                                + ParamLayout.extraHeight(
+                                        schema,
+                                        isDropdownOpen(entry.scriptName, schema.name())))
+                        .sum()
+                + ParamLayout.BOTTOM_GAP;
     }
 
     static boolean canExpand(ScriptEntry entry) {

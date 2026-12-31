@@ -1,6 +1,6 @@
 """Python helper API for the PyCraft bridge."""
 
-from . import actions, events, params, state, triggers
+from . import actions, chat, events, params, render, state, triggers
 from .actions import (
     click,
     left_click,
@@ -17,6 +17,7 @@ from .actions import (
     unlock_rotation,
 )
 from .connection import BridgeRequestError, Connection
+from .chat import send_chat, send_command
 from .events import (
     HoldRegistration,
     LoopRegistration,
@@ -32,6 +33,19 @@ from .events import (
     register_loop,
     register_tick,
     set_default_connection,
+)
+from .param_types import TYPES
+from .render import (
+    clear_scene,
+    gradient,
+    image,
+    item,
+    line,
+    outline,
+    rect,
+    rect_outline,
+    set_scene,
+    text,
 )
 from .state import (
     get_block,
@@ -53,9 +67,13 @@ __all__ = [
     "LoopRegistration",
     "TriggerRegistration",
     "TickRegistration",
+    "TYPES",
     "actions",
+    "chat",
     "click",
+    "clear_scene",
     "events",
+    "gradient",
     "get_block",
     "get_camera",
     "get_gui",
@@ -68,14 +86,20 @@ __all__ = [
     "get_screen",
     "get_state",
     "get_default_connection",
+    "image",
+    "item",
     "left_click",
+    "line",
     "loop",
     "looping",
     "middle_click",
     "mouse_down",
     "mouse_up",
+    "outline",
     "params",
     "press",
+    "rect",
+    "rect_outline",
     "rebind",
     "register",
     "register_hold",
@@ -83,11 +107,16 @@ __all__ = [
     "register_tick",
     "release",
     "right_click",
+    "render",
+    "send_chat",
+    "send_command",
     "set_default_connection",
+    "set_scene",
     "set_rotation",
     "sleep",
     "state",
     "tap",
+    "text",
     "triggers",
     "turn_by",
     "unlock_rotation",

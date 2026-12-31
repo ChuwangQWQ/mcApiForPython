@@ -1,0 +1,18 @@
+{
+  "include": [
+    "pyscript",
+    "tt"
+  ],
+  "exclude": [
+    "backups",
+    "build",
+    "run",
+    ".gradle",
+    ".idea"
+  ],
+  "extraPaths": [
+    "pyscript"
+  ],
+  "pythonVersion": "3.14",
+  "typeCheckingMode": "basic"
+}

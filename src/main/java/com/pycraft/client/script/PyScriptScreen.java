@@ -1,6 +1,7 @@
 package com.pycraft.client.script;
 
 import com.pycraft.bridge.BridgeCore;
+import com.pycraft.client.PyCraftReloader;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -15,8 +16,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class PyScriptScreen extends Screen {
-    private static final int PANEL_MAX_WIDTH = 940;
-    private static final int PANEL_MAX_HEIGHT = 660;
     private static final int HEADER_HEIGHT = 66;
     private static final int FOLDER_HEADER_HEIGHT = 62;
     private static final int FOLDER_ITEM_HEIGHT = 40;
@@ -30,11 +29,13 @@ public final class PyScriptScreen extends Screen {
     private int listX;
     private int listTop;
     private int listWidth;
+    private int listHeight;
     private String selectedCategory;
     private List<Category> categories = List.of();
     private Map<String, List<ScriptEntry>> scriptsByCategory = Map.of();
     private List<FolderHit> folderHits = List.of();
     private ScriptBrowserWidget browser;
+    private UiSettings uiSettings;
     private long loadedRevision = Long.MIN_VALUE;
 
     public PyScriptScreen() {
@@ -46,13 +47,17 @@ public final class PyScriptScreen extends Screen {
         if (browser != null) {
             browser.persistAll();
         }
-        panelWidth = Math.min(PANEL_MAX_WIDTH, Math.max(430, (int) (width * 0.86F)));
-        panelHeight = Math.min(PANEL_MAX_HEIGHT, Math.max(320, (int) (height * 0.90F)));
+        uiSettings = UiSettings.load();
+        ModernTextRenderer.setFontScale(uiSettings.fontScale());
+        panelWidth = Math.min(uiSettings.panelMaxWidth(), Math.max(430, (int) (width * 0.86F)));
+        panelHeight = Math.min(uiSettings.panelMaxHeight(), Math.max(320, (int) (height * 0.90F)));
         panelWidth = Math.min(panelWidth, Math.max(340, width - 20));
         panelHeight = Math.min(panelHeight, Math.max(260, height - 20));
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
-        sidebarWidth = panelWidth >= 620 ? 188 : 150;
+        sidebarWidth = panelWidth >= 620
+                ? uiSettings.sidebarWidth()
+                : uiSettings.sidebarWidthCompact();
 
         loadCategories();
         loadedRevision = ScriptManager.INSTANCE.revision();
@@ -61,14 +66,31 @@ public final class PyScriptScreen extends Screen {
         listWidth = Math.max(160, panelWidth - sidebarWidth - 24);
         listTop = panelY + HEADER_HEIGHT + FOLDER_HEADER_HEIGHT;
         int listBottom = panelY + panelHeight - 8;
-        int listHeight = Math.max(60, listBottom - listTop);
+        listHeight = Math.max(60, listBottom - listTop);
 
-        browser = new ScriptBrowserWidget(listWidth, listTop, listTop + listHeight);
+        browser = new ScriptBrowserWidget(
+                listWidth,
+                listTop,
+                listTop + listHeight,
+                uiSettings.cardHeight());
         browser.updateSizeAndPosition(listWidth, listHeight, listX, listTop);
         browser.setScripts(scriptsByCategory.getOrDefault(selectedCategory, List.of()));
         addRenderableWidget(browser);
 
         folderHits = buildFolderHits();
+        addRenderableWidget(new ReloadButton(
+                panelX + panelWidth - 98,
+                panelY + 18,
+                42,
+                30,
+                button -> {
+                    if (browser != null) {
+                        browser.persistAll();
+                    }
+                    if (PyCraftReloader.reload(minecraft)) {
+                        minecraft.setScreen(new PyScriptScreen());
+                    }
+                }));
         addRenderableWidget(new CloseButton(
                 panelX + panelWidth - 48,
                 panelY + 18,
@@ -217,7 +239,7 @@ public final class PyScriptScreen extends Screen {
                 : 0;
         int addressWidth = ModernUi.textWidth(address, ModernUi.TextSize.SMALL, false);
         int pillWidth = 27 + labelWidth + addressWidth + 9;
-        int pillX = panelX + panelWidth - 58 - pillWidth;
+        int pillX = panelX + panelWidth - 106 - pillWidth;
         int pillY = panelY + 18;
         int dotColor = port > 0 ? ModernUi.GREEN : ModernUi.AMBER;
 
@@ -393,6 +415,10 @@ public final class PyScriptScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (browser != null
+                && !inside(event.x(), event.y(), listX, listTop, listWidth, listHeight)) {
+            browser.dismissDropdown();
+        }
         if (browser != null && browser.captureFromMouse(event.button())) {
             return true;
         }
@@ -453,6 +479,42 @@ public final class PyScriptScreen extends Screen {
     }
 
     private record FolderHit(String category, int x, int y, int width, int height) {
+    }
+
+    private static final class ReloadButton extends Button {
+        private ReloadButton(int x, int y, int width, int height, OnPress onPress) {
+            super(x, y, width, height, Component.empty(), onPress, Button.DEFAULT_NARRATION);
+        }
+
+        @Override
+        protected void renderContents(
+                GuiGraphics graphics,
+                int mouseX,
+                int mouseY,
+                float partialTick) {
+            boolean highlighted = isHoveredOrFocused();
+            if (highlighted) {
+                ModernUi.drawRoundedBox(
+                        graphics,
+                        getX(),
+                        getY(),
+                        getWidth(),
+                        getHeight(),
+                        9,
+                        ModernUi.LINE,
+                        0x12FFFFFF,
+                        0x0CFFFFFF);
+            }
+            ModernUi.drawCenteredText(
+                    graphics,
+                    "重载",
+                    getX() + getWidth() / 2,
+                    getY() + (getHeight() - ModernUi.TextSize.SMALL.lineHeight) / 2,
+                    highlighted ? 0xFFFFFFFF : 0xFFA9A5BA,
+                    ModernUi.TextSize.SMALL,
+                    true);
+            handleCursor(graphics);
+        }
     }
 
     private static final class CloseButton extends Button {

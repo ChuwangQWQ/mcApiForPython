@@ -64,10 +64,18 @@ _PENDING: queue.Queue[tuple[str | None, Any]] = queue.Queue()
 _CURRENT: LiveParams | None = None
 
 
-def register(**defaults: Any) -> LiveParams:
-    """Register parameter values, with PYCRAFT_PARAMS overriding declarations."""
+def register(class_or_defaults: type | None = None, /, **defaults: Any) -> LiveParams:
+    """Register values from a PARAM class and/or keyword defaults."""
     global _CURRENT
-    initial = dict(defaults)
+    initial: dict[str, Any] = {}
+    if class_or_defaults is not None:
+        if not isinstance(class_or_defaults, type):
+            raise TypeError("positional argument must be a PARAM class")
+        annotations = getattr(class_or_defaults, "__annotations__", {})
+        for name in annotations:
+            if hasattr(class_or_defaults, name):
+                initial[name] = getattr(class_or_defaults, name)
+    initial.update(defaults)
     env_json = os.environ.get("PYCRAFT_PARAMS", "")
     if env_json:
         try:
