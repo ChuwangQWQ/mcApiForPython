@@ -3,25 +3,64 @@ package com.pycraft.client.script;
 import net.minecraft.client.gui.GuiGraphics;
 
 final class ModernUi {
-    static final int TEXT = 0xFFEDF5FB;
-    static final int MUTED = 0xFF8695A7;
-    static final int FAINT = 0xFF5F6E7F;
+    static final int TEXT = 0xFFF4F3FB;
+    static final int MUTED = 0xFF9895AA;
+    static final int FAINT = 0xFF696678;
     static final int ACCENT = 0xFF8F7CFF;
     static final int ACCENT_BRIGHT = 0xFFB29CFF;
+    static final int ACCENT_CYAN = 0xFF63D9FF;
     static final int GREEN = 0xFF59E2A2;
     static final int AMBER = 0xFFF1BD64;
+    static final int DANGER = 0xFFFF7185;
     static final int LINE = 0x16FFFFFF;
-    static final int LINE_STRONG = 0x26FFFFFF;
+    static final int LINE_STRONG = 0x21FFFFFF;
     static final int ROW = 0xE31B1B27;
     static final int ROW_HOVER = 0xF0202030;
+
+    // ---- 窗口布局尺寸 ----
+    static final int WINDOW_SHADOW1_OFFSET_X = 6;
+    static final int WINDOW_SHADOW1_OFFSET_Y = 14;
+    static final int WINDOW_SHADOW1_PADDING_X = 12;
+    static final int WINDOW_SHADOW1_PADDING_Y = 28;
+    static final int WINDOW_SHADOW1_RADIUS = 31;
+
+    static final int WINDOW_SHADOW2_OFFSET_X = 3;
+    static final int WINDOW_SHADOW2_OFFSET_Y = 7;
+    static final int WINDOW_SHADOW2_PADDING_X = 6;
+    static final int WINDOW_SHADOW2_PADDING_Y = 14;
+    static final int WINDOW_SHADOW2_RADIUS = 24;
+
+    static final int WINDOW_RADIUS = 19;
+    static final int WINDOW_GLOW_INSET_X = 18;
+    static final int WINDOW_GLOW_TOP_OFFSET_Y = 2;
+    static final int WINDOW_GLOW_PRIMARY_MAX_HEIGHT = 240;
+    static final int WINDOW_GLOW_PRIMARY_HEIGHT_DIVISOR = 3;
+    static final int WINDOW_GLOW_SECONDARY_MAX_HEIGHT = 190;
+    static final int WINDOW_GLOW_SECONDARY_HEIGHT_DIVISOR = 4;
+    static final int WINDOW_TOP_GLOW_OFFSET_Y = 1;
+    static final int WINDOW_TOP_GLOW_HEIGHT = 2;
+
+    // ---- 圆角盒边框 ----
+    static final int BOX_BORDER_WIDTH = 1;
+
+    // ---- 开关控件 ----
+    static final int SWITCH_HOVER_PADDING = 3;
+    static final int SWITCH_THUMB_MARGIN = 4;
+    static final int SWITCH_THUMB_EDGE_OFFSET = 3;
 
     private ModernUi() {
     }
 
     enum TextSize {
+        TINY(7.0F, 8),
+        MICRO(8.0F, 9),
         SMALL(9.0F, 10),
+        CAPTION(10.0F, 12),
         NORMAL(11.0F, 13),
-        LARGE(15.0F, 18);
+        BODY(12.0F, 14),
+        PARAM(14.0F, 16),
+        LARGE(15.0F, 17),
+        TITLE(16.0F, 18);
 
         final float pixelSize;
         final int lineHeight;
@@ -89,19 +128,57 @@ final class ModernUi {
     }
 
     static void drawWindow(GuiGraphics graphics, int x, int y, int width, int height) {
-        drawRoundedRect(graphics, x - 8, y + 10, width + 16, height + 20, 27, 0x3C000000);
-        drawRoundedRect(graphics, x - 4, y + 6, width + 8, height + 10, 23, 0x30000000);
+        drawRoundedRect(
+                graphics,
+                x - WINDOW_SHADOW1_OFFSET_X,
+                y + WINDOW_SHADOW1_OFFSET_Y,
+                width + WINDOW_SHADOW1_PADDING_X,
+                height + WINDOW_SHADOW1_PADDING_Y,
+                WINDOW_SHADOW1_RADIUS,
+                0x42000000);
+        drawRoundedRect(
+                graphics,
+                x - WINDOW_SHADOW2_OFFSET_X,
+                y + WINDOW_SHADOW2_OFFSET_Y,
+                width + WINDOW_SHADOW2_PADDING_X,
+                height + WINDOW_SHADOW2_PADDING_Y,
+                WINDOW_SHADOW2_RADIUS,
+                0x32000000);
         drawRoundedBox(
                 graphics,
                 x,
                 y,
                 width,
                 height,
-                18,
-                0x1CFFFFFF,
-                0xF011111D,
-                0xF00C0C14);
-        graphics.fillGradient(x + 18, y + 1, x + width - 18, y + 5, 0x16FFFFFF, 0x00FFFFFF);
+                WINDOW_RADIUS,
+                0x1BFFFFFF,
+                0xF511111D,
+                0xF5090910);
+        graphics.fillGradient(
+                x + WINDOW_GLOW_INSET_X,
+                y + WINDOW_GLOW_TOP_OFFSET_Y,
+                x + width / 2,
+                y + Math.min(
+                        WINDOW_GLOW_PRIMARY_MAX_HEIGHT,
+                        height / WINDOW_GLOW_PRIMARY_HEIGHT_DIVISOR),
+                0x269F7CFF,
+                0x009F7CFF);
+        graphics.fillGradient(
+                x + width / 2,
+                y + WINDOW_GLOW_TOP_OFFSET_Y,
+                x + width - WINDOW_GLOW_INSET_X,
+                y + Math.min(
+                        WINDOW_GLOW_SECONDARY_MAX_HEIGHT,
+                        height / WINDOW_GLOW_SECONDARY_HEIGHT_DIVISOR),
+                0x1463D9FF,
+                0x0063D9FF);
+        graphics.fillGradient(
+                x + WINDOW_GLOW_INSET_X,
+                y + WINDOW_TOP_GLOW_OFFSET_Y,
+                x + width - WINDOW_GLOW_INSET_X,
+                y + WINDOW_TOP_GLOW_OFFSET_Y + WINDOW_TOP_GLOW_HEIGHT,
+                0x12FFFFFF,
+                0x00FFFFFF);
     }
 
     static void drawRoundedBox(
@@ -115,14 +192,14 @@ final class ModernUi {
             int topColor,
             int bottomColor) {
         drawRoundedRect(graphics, x, y, width, height, radius, borderColor);
-        if (width > 2 && height > 2) {
+        if (width > BOX_BORDER_WIDTH * 2 && height > BOX_BORDER_WIDTH * 2) {
             drawRoundedGradient(
                     graphics,
-                    x + 1,
-                    y + 1,
-                    width - 2,
-                    height - 2,
-                    Math.max(0, radius - 1),
+                    x + BOX_BORDER_WIDTH,
+                    y + BOX_BORDER_WIDTH,
+                    width - BOX_BORDER_WIDTH * 2,
+                    height - BOX_BORDER_WIDTH * 2,
+                    Math.max(0, radius - BOX_BORDER_WIDTH),
                     topColor,
                     bottomColor);
         }
@@ -271,12 +348,21 @@ final class ModernUi {
         int bottom = enabled ? 0xFF6B62D5 : 0xFF22222F;
 
         if (hovered && !enabled) {
-            drawRoundedRect(graphics, x - 3, y - 3, width + 6, height + 6, height / 2 + 3, 0x14FFFFFF);
+            drawRoundedRect(
+                    graphics,
+                    x - SWITCH_HOVER_PADDING,
+                    y - SWITCH_HOVER_PADDING,
+                    width + SWITCH_HOVER_PADDING * 2,
+                    height + SWITCH_HOVER_PADDING * 2,
+                    height / 2 + SWITCH_HOVER_PADDING,
+                    0x14FFFFFF);
         }
         drawRoundedBox(graphics, x, y, width, height, height / 2, border, top, bottom);
 
-        int thumbRadius = height / 2 - 4;
-        int thumbX = enabled ? x + width - thumbRadius - 4 : x + thumbRadius + 4;
+        int thumbRadius = height / 2 - SWITCH_THUMB_MARGIN;
+        int thumbX = enabled
+                ? x + width - thumbRadius - SWITCH_THUMB_EDGE_OFFSET
+                : x + thumbRadius + SWITCH_THUMB_EDGE_OFFSET;
         int thumbY = y + height / 2;
         drawCircle(graphics, thumbX, thumbY, thumbRadius, enabled ? 0xFFFFFFFF : 0xFFAAA7B9);
     }

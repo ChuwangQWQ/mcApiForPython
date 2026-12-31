@@ -18,6 +18,7 @@ public final class BridgeConfig {
     public static final ModConfigSpec.IntValue UI_SIDEBAR_WIDTH_COMPACT;
     public static final ModConfigSpec.IntValue UI_CARD_HEIGHT;
     public static final ModConfigSpec.DoubleValue UI_FONT_SCALE;
+    public static final ModConfigSpec.DoubleValue UI_SCALE;
     public static final ModConfigSpec SPEC;
 
     static {
@@ -47,23 +48,26 @@ public final class BridgeConfig {
 
         BUILDER.push("ui");
         UI_PANEL_MAX_WIDTH = BUILDER
-                .comment("Maximum script menu panel width in GUI units.")
-                .defineInRange("panel_max_width", 940, 480, 1_400);
+                .comment("Maximum script menu panel width in physical design pixels.")
+                .defineInRange("panel_max_width", 1_320, 480, 1_600);
         UI_PANEL_MAX_HEIGHT = BUILDER
-                .comment("Maximum script menu panel height in GUI units.")
-                .defineInRange("panel_max_height", 660, 360, 1_000);
+                .comment("Maximum script menu panel height in physical design pixels.")
+                .defineInRange("panel_max_height", 960, 320, 1_200);
         UI_SIDEBAR_WIDTH = BUILDER
                 .comment("Sidebar width used by the wide script menu.")
-                .defineInRange("sidebar_width", 188, 140, 260);
+                .defineInRange("sidebar_width", 176, 140, 260);
         UI_SIDEBAR_WIDTH_COMPACT = BUILDER
                 .comment("Sidebar width used by the compact script menu.")
                 .defineInRange("sidebar_width_compact", 150, 120, 220);
         UI_CARD_HEIGHT = BUILDER
-                .comment("Height of a collapsed script card in GUI units.")
-                .defineInRange("card_height", 52, 48, 96);
+                .comment("Height of a collapsed script card in physical design pixels.")
+                .defineInRange("card_height", 48, 44, 96);
         UI_FONT_SCALE = BUILDER
                 .comment("Text size multiplier for the script menu.")
-                .defineInRange("font_scale", 0.90, 0.75, 1.20);
+                .defineInRange("font_scale", 1.0, 0.75, 1.20);
+        UI_SCALE = BUILDER
+                .comment("Uniform script menu scale. This is independent of Minecraft's GUI Scale.")
+                .defineInRange("ui_scale", 1.20, 0.60, 2.00);
         BUILDER.pop();
 
         SPEC = BUILDER.build();

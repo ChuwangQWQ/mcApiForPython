@@ -26,6 +26,7 @@ final class ModernTextRenderer {
     private static final int MAX_CACHED_TEXTURES = 320;
     private static final AtomicLong TEXTURE_SEQUENCE = new AtomicLong();
     private static float fontScale = 1.0F;
+    private static float uiScale = 1.0F;
     private static final Font BASE_FONT = loadFont();
     private static final BufferedImage MEASURE_IMAGE =
             new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
@@ -50,6 +51,10 @@ final class ModernTextRenderer {
 
     static void setFontScale(float scale) {
         fontScale = Math.max(0.75F, Math.min(1.20F, scale));
+    }
+
+    static void setUiScale(float scale) {
+        uiScale = Math.max(0.60F, Math.min(2.00F, scale));
     }
 
     static int textWidth(String value, ModernUi.TextSize size, boolean bold) {
@@ -78,8 +83,17 @@ final class ModernTextRenderer {
             return 0;
         }
 
-        int scale = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
-        TextKey key = new TextKey(value, size, bold, argb, scale, fontScalePercent());
+        int pixelDensity = Math.max(
+                1,
+                (int) Math.ceil(
+                        Minecraft.getInstance().getWindow().getGuiScale() * uiScale));
+        TextKey key = new TextKey(
+                value,
+                size,
+                bold,
+                argb,
+                pixelDensity,
+                fontScalePercent());
         CachedText cached = TEXTURE_CACHE.get(key);
         if (cached == null) {
             cached = createTexture(key);
@@ -113,13 +127,13 @@ final class ModernTextRenderer {
         int advanceWidth = Math.max(1, (int) Math.ceil(bounds.getWidth()));
         int logicalTextureWidth = advanceWidth + 2;
         int logicalHeight = Math.max(1, (int) Math.ceil(key.size().lineHeight * textScale));
-        int pixelWidth = logicalTextureWidth * key.scale();
-        int pixelHeight = logicalHeight * key.scale();
+        int pixelWidth = logicalTextureWidth * key.pixelDensity();
+        int pixelHeight = logicalHeight * key.pixelDensity();
 
         BufferedImage image = new BufferedImage(pixelWidth, pixelHeight, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = createGraphics(image);
         try {
-            graphics.scale(key.scale(), key.scale());
+            graphics.scale(key.pixelDensity(), key.pixelDensity());
             Font font = fontFor(key.size(), key.bold(), textScale);
             graphics.setFont(font);
             FontMetrics metrics = graphics.getFontMetrics();
@@ -246,7 +260,7 @@ final class ModernTextRenderer {
             ModernUi.TextSize size,
             boolean bold,
             int argb,
-            int scale,
+            int pixelDensity,
             int fontScalePercent) {
     }
 

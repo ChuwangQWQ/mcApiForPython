@@ -22,6 +22,7 @@ final class ModernEditBox extends AbstractWidget {
     private int cursor;
     private boolean selectAll;
     private boolean invalid;
+    private boolean centered;
     private Consumer<String> responder;
 
     ModernEditBox(String hint, int maxLength) {
@@ -36,6 +37,10 @@ final class ModernEditBox extends AbstractWidget {
 
     void setInvalid(boolean invalid) {
         this.invalid = invalid;
+    }
+
+    void setCentered(boolean centered) {
+        this.centered = centered;
     }
 
     String getValue() {
@@ -113,23 +118,36 @@ final class ModernEditBox extends AbstractWidget {
             visibleEnd--;
         }
         String visible = value.substring(visibleStart, visibleEnd);
+        int visibleWidth = ModernUi.textWidth(
+                visible,
+                ModernUi.TextSize.NORMAL,
+                false);
+        int drawX = centered
+                ? getX() + Math.max(PADDING, (getWidth() - visibleWidth) / 2)
+                : textX;
 
         if (selectAll && !visible.isEmpty()) {
             ModernUi.drawRoundedRect(
                     graphics,
-                    textX - 2,
+                    drawX - 2,
                     textY - 2,
-                    Math.min(innerWidth, ModernUi.textWidth(visible, ModernUi.TextSize.NORMAL, false)) + 4,
+                    Math.min(innerWidth, visibleWidth) + 4,
                     ModernUi.TextSize.NORMAL.lineHeight + 4,
                     3,
                     0x408F7CFF);
         }
 
         if (visible.isEmpty() && value.isEmpty()) {
+            int hintWidth = ModernUi.textWidth(
+                    hint,
+                    ModernUi.TextSize.NORMAL,
+                    false);
             ModernUi.drawText(
                     graphics,
                     hint,
-                    textX,
+                    centered
+                            ? getX() + Math.max(PADDING, (getWidth() - hintWidth) / 2)
+                            : textX,
                     textY,
                     ModernUi.FAINT,
                     ModernUi.TextSize.NORMAL,
@@ -138,7 +156,7 @@ final class ModernEditBox extends AbstractWidget {
             ModernUi.drawText(
                     graphics,
                     visible,
-                    textX,
+                    drawX,
                     textY,
                     ModernUi.TEXT,
                     ModernUi.TextSize.NORMAL,
@@ -151,7 +169,7 @@ final class ModernEditBox extends AbstractWidget {
                     value.substring(visibleStart, cursorInView),
                     ModernUi.TextSize.NORMAL,
                     false);
-            int cursorX = Math.min(getX() + getWidth() - PADDING + 1, textX + cursorOffset);
+            int cursorX = Math.min(getX() + getWidth() - PADDING + 1, drawX + cursorOffset);
             graphics.fill(
                     cursorX,
                     textY,
@@ -327,7 +345,17 @@ final class ModernEditBox extends AbstractWidget {
     }
 
     private int cursorIndexAt(double mouseX) {
-        int targetWidth = (int) Math.max(0.0, mouseX - (getX() + PADDING));
+        int textStart = getX() + PADDING;
+        if (centered) {
+            int fullWidth = ModernUi.textWidth(
+                    value,
+                    ModernUi.TextSize.NORMAL,
+                    false);
+            if (fullWidth < getInnerWidth()) {
+                textStart = getX() + (getWidth() - fullWidth) / 2;
+            }
+        }
+        int targetWidth = (int) Math.max(0.0, mouseX - textStart);
         int bestIndex = 0;
         int bestDistance = Integer.MAX_VALUE;
         for (int index = 0; index <= value.length(); ) {

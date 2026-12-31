@@ -20,17 +20,17 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow> {
-    private static final int CARD_INSET = 2;
+    private static final int CARD_MARGIN_BOTTOM = 6;
     private static final int STATUS_WIDTH = 64;
     private static final int TOGGLE_WIDTH = 42;
     private static final int TOGGLE_HEIGHT = 23;
-    private static final int PARAM_TOGGLE_WIDTH = 44;
-    private static final int PARAM_TOGGLE_HEIGHT = 24;
-    private static final int OUTPUT_WIDTH = 38;
+    private static final int PARAM_TOGGLE_WIDTH = 42;
+    private static final int PARAM_TOGGLE_HEIGHT = 23;
+    private static final int OUTPUT_WIDTH = 36;
     private static final int VALUE_BOX_HEIGHT = 25;
     private static final int KEY_BIND_WIDTH = 54;
-    private static final int KEY_BIND_HEIGHT = 28;
-    private static final int EDITOR_HEIGHT = 28;
+    private static final int KEY_BIND_HEIGHT = 32;
+    private static final int EDITOR_HEIGHT = 24;
     private static final int SELECT_HEIGHT = 28;
 
     private final ScriptBrowserWidget owner;
@@ -50,7 +50,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
         this.owner = owner;
         this.entry = entry;
         this.expanded = expanded;
-        this.headerHeight = Math.max(40, collapsedHeight - CARD_INSET * 2);
+        this.headerHeight = Math.max(30, collapsedHeight - CARD_MARGIN_BOTTOM);
         if (expanded && entry.schemaError == null) {
             int order = 0;
             for (ParamSchema schema : entry.schema) {
@@ -82,83 +82,74 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
             boolean hovering,
             float partialTick) {
         int cardX = getX();
-        int cardY = getY() + CARD_INSET;
+        int cardY = getY();
         int cardWidth = getWidth();
-        int cardHeight = getHeight() - CARD_INSET * 2;
+        int cardHeight = getHeight() - CARD_MARGIN_BOTTOM;
         int cardRight = cardX + cardWidth;
         int headerCenterY = cardY + headerHeight / 2;
 
         boolean running = entry.isRunning();
         int border = expanded
-                ? 0x558F7CFF
-                : (hovering ? 0x25FFFFFF : 0x08FFFFFF);
-        int topColor = expanded ? 0xF01B192A : (hovering ? 0xF0202030 : 0xE61B1B27);
-        int bottomColor = expanded ? 0xEB171622 : (hovering ? 0xEB1A1A28 : 0xE314141F);
+                ? 0x4D8F7CFF
+                : (hovering ? 0x17FFFFFF : 0x0BFFFFFF);
+        int topColor = expanded ? 0xF0171622 : (hovering ? 0xE61F1F2D : 0xD61B1B27);
+        int bottomColor = expanded ? 0xEB171622 : (hovering ? 0xE31C1C29 : 0xD6141420);
         ModernUi.drawRoundedBox(
                 graphics,
                 cardX,
                 cardY,
                 cardWidth,
                 cardHeight,
-                11,
+                10,
                 border,
                 topColor,
                 bottomColor);
+        if (expanded) {
+            graphics.fillGradient(
+                    cardX + 10,
+                    cardY + 2,
+                    cardRight - 10,
+                    cardY + Math.min(38, cardHeight / 2),
+                    0x188F7CFF,
+                    0x008F7CFF);
+        }
 
         int toggleX = cardRight - TOGGLE_WIDTH - 14;
         int toggleY = headerCenterY - TOGGLE_HEIGHT / 2;
-        int statusX = toggleX - 10 - STATUS_WIDTH;
-        int statusY = headerCenterY - 11;
+        int statusX = toggleX - STATUS_WIDTH;
+        int statusY = headerCenterY - 10;
 
         if (entry.paramsDirty) {
             ModernUi.drawCircle(graphics, statusX - 9, headerCenterY, 3, ModernUi.AMBER);
         }
 
-        drawScriptName(graphics, cardX + 16, cardY + 4, statusX - cardX - 28);
-        if (entry.schemaError == null && !entry.schema.isEmpty()) {
-            String countLabel = entry.schema.size() + " 个参数";
-            int countWidth = ModernUi.textWidth(countLabel, ModernUi.TextSize.SMALL, false) + 12;
-            ModernUi.drawRoundedBox(
-                    graphics,
-                    cardX + 16,
-                    cardY + 19,
-                    countWidth,
-                    15,
-                    5,
-                    0x288F7CFF,
-                    0x188F7CFF,
-                    0x108F7CFF);
-            ModernUi.drawText(
-                    graphics,
-                    countLabel,
-                    cardX + 22,
-                    cardY + 22,
-                    0xFFB8AAFF,
-                    ModernUi.TextSize.SMALL,
-                    false);
-        }
+        drawScriptName(
+                graphics,
+                cardX + 14,
+                headerCenterY - ModernUi.TextSize.TITLE.lineHeight / 2,
+                statusX - cardX - 26);
 
         String statusText = running ? "运行中" : (entry.enabled ? "待机" : "已关闭");
         int statusColor = running
                 ? 0xFFA9EFCA
                 : (entry.enabled ? 0xFFF3D397 : ModernUi.MUTED);
         int statusBackground = running
-                ? 0x2259E2A2
-                : (entry.enabled ? 0x24E5B85E : 0x0CFFFFFF);
+                ? 0x1C59E2A2
+                : (entry.enabled ? 0x22E5B85E : 0x09FFFFFF);
         int dotColor = running ? ModernUi.GREEN : (entry.enabled ? ModernUi.AMBER : 0xFF656277);
         ModernUi.drawRoundedRect(
                 graphics,
                 statusX,
                 statusY,
                 STATUS_WIDTH,
-                22,
-                11,
+                20,
+                10,
                 statusBackground);
-        ModernUi.drawCircle(graphics, statusX + 11, headerCenterY, 3, dotColor);
+        ModernUi.drawCircle(graphics, statusX + 19, headerCenterY, 2, dotColor);
         ModernUi.drawText(
                 graphics,
                 statusText,
-                statusX + 18,
+                statusX + 26,
                 headerCenterY - 5,
                 statusColor,
                 ModernUi.TextSize.SMALL,
@@ -189,13 +180,13 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
         }
 
         int paramsTop = cardY + headerHeight;
-        graphics.fill(cardX + 13, paramsTop, cardRight - 13, paramsTop + 1, 0x408F7CFF);
+        graphics.fill(cardX, paramsTop, cardRight, paramsTop + 1, 0x218F7CFF);
         ModernUi.drawText(
                 graphics,
                 "参数设置",
-                cardX + 16,
-                paramsTop + 5,
-                0xFFC5BDF2,
+                cardX + 15,
+                paramsTop + 13,
+                0xFFB7B1CA,
                 ModernUi.TextSize.SMALL,
                 true);
 
@@ -211,49 +202,24 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
             int mouseY) {
         Rect row = paramRect(control.order);
         int centerY = row.y() + row.height() / 2;
-        boolean rowHovered = inside(mouseX, mouseY, row.x(), row.y(), row.width(), row.height());
-        ModernUi.drawRoundedBox(
-                graphics,
-                row.x(),
-                row.y(),
-                row.width(),
-                row.height(),
-                9,
-                rowHovered ? 0x16FFFFFF : 0x0BFFFFFF,
-                0x5E090910,
-                0x5206060B);
-
-        int labelWidth = Math.max(105, Math.min(158, (int) (row.width() * 0.34F)));
-        int textX = row.x() + 12;
-        int controlX = row.x() + labelWidth;
-        int controlRight = row.right() - 12;
+        int labelWidth = 100;
+        int textX = row.x() + 2;
+        int controlX = row.x() + labelWidth + 12;
+        int controlRight = row.right() - 2;
 
         String name = ModernUi.fitText(
                 control.schema.name(),
-                ModernUi.TextSize.NORMAL,
+                ModernUi.TextSize.PARAM,
                 true,
-                labelWidth - 20);
+                labelWidth);
         ModernUi.drawText(
                 graphics,
                 name,
                 textX,
-                row.y() + 4,
+                centerY - 8,
                 ModernUi.TEXT,
-                ModernUi.TextSize.NORMAL,
+                ModernUi.TextSize.PARAM,
                 true);
-        String meta = ModernUi.fitText(
-                metadata(control.schema),
-                ModernUi.TextSize.SMALL,
-                false,
-                labelWidth - 20);
-        ModernUi.drawText(
-                graphics,
-                meta,
-                textX,
-                row.y() + 21,
-                ModernUi.MUTED,
-                ModernUi.TextSize.SMALL,
-                false);
 
         switch (control.schema) {
             case IntParam ignored -> renderSlider(graphics, control, controlX, controlRight, centerY, mouseX, mouseY);
@@ -267,7 +233,13 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                     centerY,
                     mouseX,
                     mouseY);
-            case KeyParam ignored -> renderKeyBinding(graphics, control, controlX, centerY, mouseX, mouseY);
+            case KeyParam ignored -> renderKeyBinding(
+                    graphics,
+                    control,
+                    controlRight,
+                    centerY,
+                    mouseX,
+                    mouseY);
             case SelectParam ignored -> renderSelect(
                     graphics,
                     control,
@@ -288,13 +260,13 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
             int mouseX,
             int mouseY) {
         SliderLayout layout = sliderLayout(controlX, controlRight);
-        ModernUi.drawText(
+        ModernUi.drawCenteredText(
                 graphics,
                 formatNumber(control.minimum()),
-                controlX,
+                layout.limitX() + 13,
                 centerY - 5,
                 ModernUi.FAINT,
-                ModernUi.TextSize.SMALL,
+                ModernUi.TextSize.TINY,
                 false);
 
         ModernUi.drawRoundedRect(
@@ -386,10 +358,12 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
             int centerY,
             int mouseX,
             int mouseY) {
-        int width = Math.max(60, controlRight - controlX - 18);
-        control.editor.setX(controlX);
+        int width = Math.max(60, (int) Math.ceil((controlRight - controlX) * 0.9F));
+        int editorX = controlRight - width;
+        control.editor.setX(editorX);
         control.editor.setY(centerY - EDITOR_HEIGHT / 2);
         control.editor.setWidth(width);
+        control.editor.setHeight(EDITOR_HEIGHT);
         control.editor.render(graphics, mouseX, mouseY, 0.0F);
         if (!control.valid) {
             ModernUi.drawCircle(graphics, controlRight - 8, centerY, 7, 0x28FF7185);
@@ -407,15 +381,16 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
     private void renderKeyBinding(
             GuiGraphics graphics,
             ParamControl control,
-            int controlX,
+            int controlRight,
             int centerY,
             int mouseX,
             int mouseY) {
         boolean listening = owner.isCapturing(entry.scriptName, control.schema.name());
+        int buttonX = controlRight - KEY_BIND_WIDTH;
         boolean hovered = inside(
                 mouseX,
                 mouseY,
-                controlX,
+                buttonX,
                 centerY - KEY_BIND_HEIGHT / 2,
                 KEY_BIND_WIDTH,
                 KEY_BIND_HEIGHT);
@@ -429,7 +404,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
         int bottom = listening ? 0x248F7CFF : (hovered ? 0x188F7CFF : 0x08FFFFFF);
         ModernUi.drawRoundedBox(
                 graphics,
-                controlX,
+                buttonX,
                 centerY - KEY_BIND_HEIGHT / 2,
                 KEY_BIND_WIDTH,
                 KEY_BIND_HEIGHT,
@@ -441,7 +416,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
         ModernUi.drawCenteredText(
                 graphics,
                 label,
-                controlX + KEY_BIND_WIDTH / 2,
+                buttonX + KEY_BIND_WIDTH / 2,
                 centerY - 5,
                 listening ? 0xFFFFFFFF : 0xFFF1ECFF,
                 ModernUi.TextSize.SMALL,
@@ -604,9 +579,9 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
         for (ParamControl control : controlList) {
             Rect row = paramRect(control.order);
             int centerY = row.y() + row.height() / 2;
-            int labelWidth = Math.max(105, Math.min(158, (int) (row.width() * 0.34F)));
-            int controlX = row.x() + labelWidth;
-            int controlRight = row.right() - 12;
+            int labelWidth = 100;
+            int controlX = row.x() + labelWidth + 12;
+            int controlRight = row.right() - 2;
 
             if (control.schema instanceof SelectParam select) {
                 if (inside(
@@ -682,12 +657,15 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                     }
                 }
                 case StringParam ignored -> {
+                    int editorWidth = Math.max(
+                            60,
+                            (int) Math.ceil((controlRight - controlX) * 0.9F));
                     if (inside(
                             event.x(),
                             event.y(),
-                            controlX,
+                            controlRight - editorWidth,
                             centerY - EDITOR_HEIGHT / 2,
-                            Math.max(60, controlRight - controlX - 18),
+                            editorWidth,
                             EDITOR_HEIGHT)) {
                         if (activeEditor != control.editor) {
                             clearActiveEditor();
@@ -701,7 +679,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                     if (inside(
                             event.x(),
                             event.y(),
-                            controlX,
+                            controlRight - KEY_BIND_WIDTH,
                             centerY - KEY_BIND_HEIGHT / 2,
                             KEY_BIND_WIDTH,
                             KEY_BIND_HEIGHT)) {
@@ -782,18 +760,21 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
 
     private void updateSliderFromMouse(ParamControl control, double mouseX) {
         Rect row = paramRect(control.order);
-        int labelWidth = Math.max(105, Math.min(158, (int) (row.width() * 0.34F)));
-        SliderLayout layout = sliderLayout(row.x() + labelWidth, row.right() - 12);
+        SliderLayout layout = sliderLayout(
+                row.x() + 112,
+                row.right() - 2);
         double ratio = (mouseX - layout.trackX()) / Math.max(1.0, layout.trackWidth());
         ratio = Math.max(0.0, Math.min(1.0, ratio));
         control.setValue(control.valueForRatio(ratio));
     }
 
     private SliderLayout sliderLayout(int controlX, int controlRight) {
-        int trackX = controlX + 28;
+        int span = Math.max(40, controlRight - controlX);
+        int rowX = controlRight - (int) Math.ceil(span * 0.9F);
+        int trackX = rowX + 28;
         int outputX = controlRight - OUTPUT_WIDTH;
         int trackWidth = Math.max(20, outputX - trackX - 10);
-        return new SliderLayout(trackX, trackWidth, outputX);
+        return new SliderLayout(rowX, trackX, trackWidth, outputX);
     }
 
     private void clearActiveEditor() {
@@ -806,11 +787,11 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
 
     private void drawScriptName(GuiGraphics graphics, int x, int y, int maxWidth) {
         String extension = ".py";
-        int extensionWidth = ModernUi.textWidth(extension, ModernUi.TextSize.SMALL, false);
+        int extensionWidth = ModernUi.textWidth(extension, ModernUi.TextSize.MICRO, false);
         int nameMaxWidth = Math.max(20, maxWidth - extensionWidth - 5);
         String name = ModernUi.fitText(
                 entry.displayName,
-                ModernUi.TextSize.NORMAL,
+                ModernUi.TextSize.TITLE,
                 true,
                 nameMaxWidth);
         int nameWidth = ModernUi.drawText(
@@ -819,21 +800,21 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
                 x,
                 y,
                 ModernUi.TEXT,
-                ModernUi.TextSize.NORMAL,
+                ModernUi.TextSize.TITLE,
                 true);
         ModernUi.drawText(
                 graphics,
                 extension,
                 x + nameWidth + 5,
-                y + 3,
+                y + 5,
                 ModernUi.FAINT,
-                ModernUi.TextSize.SMALL,
+                ModernUi.TextSize.MICRO,
                 false);
     }
 
     private boolean isScriptSwitchAt(double mouseX, double mouseY) {
         int toggleX = getX() + getWidth() - TOGGLE_WIDTH - 14;
-        int toggleY = getY() + CARD_INSET + headerHeight / 2 - TOGGLE_HEIGHT / 2;
+        int toggleY = getY() + headerHeight / 2 - TOGGLE_HEIGHT / 2;
         return inside(mouseX, mouseY, toggleX, toggleY, TOGGLE_WIDTH, TOGGLE_HEIGHT);
     }
 
@@ -848,9 +829,8 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
         }
         Rect row = paramRect(control.order);
         int centerY = row.y() + row.height() / 2;
-        int labelWidth = Math.max(105, Math.min(158, (int) (row.width() * 0.34F)));
-        int controlX = row.x() + labelWidth;
-        int controlRight = row.right() - 12;
+        int controlX = row.x() + 112;
+        int controlRight = row.right() - 2;
         if (inside(
                 mouseX,
                 mouseY,
@@ -873,8 +853,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
     private Rect paramRect(int order) {
         int x = getX() + 13;
         int width = getWidth() - 26;
-        int y = getY() + CARD_INSET
-                + headerHeight
+        int y = getY() + headerHeight
                 + ParamLayout.HEADING_HEIGHT;
         for (int index = 0; index < order; index++) {
             ParamControl control = controlList.get(index);
@@ -894,20 +873,6 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
             int width,
             int height) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
-    }
-
-    private static String metadata(ParamSchema schema) {
-        return switch (schema) {
-            case IntParam value -> "int · " + value.min() + " .. " + value.max();
-            case FloatParam value -> "float · " + formatNumber(value.min()) + " .. "
-                    + formatNumber(value.max()) + " · " + formatNumber(value.precision());
-            case BoolParam ignored -> "bool";
-            case StringParam value -> "string · " + value.maxLen();
-            case SelectParam value -> "select · " + value.options().size() + " 项";
-            case KeyParam value -> value.allowed().isEmpty()
-                    ? "key · 键盘 / 鼠标"
-                    : "key · " + String.join(" / ", value.allowed());
-        };
     }
 
     private static String stringify(Object value) {
@@ -930,7 +895,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
         }
     }
 
-    private record SliderLayout(int trackX, int trackWidth, int outputX) {
+    private record SliderLayout(int limitX, int trackX, int trackWidth, int outputX) {
     }
 
     private static final class ParamControl {
@@ -954,6 +919,7 @@ public final class ScriptCardRow extends ObjectSelectionList.Entry<ScriptCardRow
 
             if (schema instanceof StringParam stringParam) {
                 this.editor = new ModernEditBox(stringify(value), stringParam.maxLen());
+                this.editor.setCentered(true);
                 this.editor.setValue(stringify(value));
                 this.editor.setResponder(this::updateString);
             } else {

@@ -58,16 +58,20 @@ The script menu appearance can be adjusted in the `[ui]` section of
 
 ```toml
 [ui]
-panel_max_width = 940
-panel_max_height = 660
-sidebar_width = 188
+panel_max_width = 1320
+panel_max_height = 960
+sidebar_width = 176
 sidebar_width_compact = 150
-card_height = 52
-font_scale = 0.90
+card_height = 48
+font_scale = 1.0
+ui_scale = 1.20
 ```
 
-Restart the client after editing. `card_height` accepts `48-96` and `font_scale` accepts
-`0.75-1.20`.
+Restart the client after editing. `card_height` accepts `44-96` and `font_scale` accepts
+`0.75-1.20`; `ui_scale` accepts `0.60-2.00` and simultaneously scales the entire PyCraft
+menu. If the enlarged interface exceeds the physical screen, it automatically contracts to
+keep every control visible. PyCraft uses physical pixels for its design canvas, so changing
+Minecraft's Interface Size does not change PyCraft's size or element proportions.
 
 ```text
 pyscript/

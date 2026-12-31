@@ -231,7 +231,7 @@ public final class ScriptBrowserWidget extends ObjectSelectionList<ScriptCardRow
 
     @Override
     public int getRowWidth() {
-        return Math.max(250, Math.min(810, getWidth() - 20));
+        return Math.max(160, getWidth() - 4);
     }
 
     @Override
@@ -254,7 +254,7 @@ public final class ScriptBrowserWidget extends ObjectSelectionList<ScriptCardRow
 
     @Override
     protected double scrollRate() {
-        return 18.0;
+        return 24.0;
     }
 
     @Override

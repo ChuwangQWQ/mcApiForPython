@@ -1,4 +1,4 @@
-<!doctype html>
+<!doctype html>param-row
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8">
@@ -42,7 +42,7 @@
 
         button,
         input {
-            font: inherit;
+            font: NotoSansSC;
         }
 
         button {
@@ -93,8 +93,8 @@
         .window {
             display: flex;
             flex-direction: column;
-            width: min(940px, calc(100vw - 48px));
-            height: min(660px, calc(100vh - 76px));
+            width: min(1320px, calc(100vw - 48px));
+            height: min(960px, calc(100vh - 76px));
             min-height: 490px;
             overflow: hidden;
             background:
@@ -240,7 +240,7 @@
         .workspace {
             display: grid;
             flex: 1 1 auto;
-            grid-template-columns: 188px minmax(0, 1fr);
+            grid-template-columns: 176px minmax(0, 1fr);
             min-height: 0;
         }
 
@@ -364,9 +364,9 @@
         }
 
         .script-scroll {
-            flex: 1 1 auto;
+            /* flex: 1 1 auto; */
             min-height: 0;
-            padding: 13px 14px 16px;
+            padding: 10px 14px 12px;
             overflow: auto;
             scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
             scrollbar-width: thin;
@@ -377,11 +377,11 @@
         }
 
         .script-card {
-            margin-bottom: 9px;
+            margin-bottom: 6px;
             overflow: hidden;
             background: var(--panel-2);
             border: 1px solid rgba(255, 255, 255, 0.045);
-            border-radius: 12px;
+            border-radius: 10px;
             transition:
                 border-color 150ms ease,
                 background 150ms ease,
@@ -407,8 +407,8 @@
             display: grid;
             grid-template-columns: minmax(0, 1fr) 76px 44px;
             align-items: center;
-            min-height: 60px;
-            padding: 9px 14px;
+            min-height: 30px;
+            padding: 6px 14px;
         }
 
         .script-main {
@@ -426,7 +426,7 @@
         .script-name strong {
             overflow: hidden;
             font-family: "Cascadia Code", "Consolas", monospace;
-            font-size: 11px;
+            font-size: 16px;
             font-weight: 580;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -558,25 +558,26 @@
         }
 
         .param-row {
-            display: grid;
-            grid-template-columns: minmax(140px, 0.85fr) minmax(230px, 1.45fr);
+            display: flex;
             align-items: center;
-            min-height: 55px;
-            margin-top: 6px;
-            padding: 8px 10px 8px 12px;
-            background: rgba(10, 10, 17, 0.36);
-            border: 1px solid rgba(255, 255, 255, 0.045);
-            border-radius: 9px;
+            gap: 12px;
+            min-height: 10px;
+            margin-top: 0;
+            padding: 4px 2px;
+            background: transparent;
+            border: none;
+            border-radius: 0;
         }
 
         .param-info {
-            min-width: 0;
-            padding-right: 12px;
+            flex: 0 0 auto;
+            min-width: 100px;
+            padding-right: 0;
         }
 
         .param-name {
             font-family: "Cascadia Code", "Consolas", monospace;
-            font-size: 10px;
+            font-size: 14px;
             font-weight: 560;
         }
 
@@ -601,17 +602,22 @@
         }
 
         .param-control {
+            flex: 1 1 auto;
             min-width: 0;
+            justify-items: right;
+            display: flex;
+            flex-direction: row-reverse;
         }
 
         .slider-row {
-            display: grid;
-            grid-template-columns: 31px minmax(0, 1fr) 42px;
+            display: flex;
             align-items: center;
             gap: 8px;
+            width: 90%;
         }
 
         .range-limit {
+            flex: 0 0 26px;
             color: var(--faint);
             font-family: "Cascadia Code", "Consolas", monospace;
             font-size: 7px;
@@ -622,11 +628,16 @@
             --progress: 45%;
             display: flex;
             align-items: center;
+            flex: 1 1 auto;
+            width: 100%;
+            min-width: 0;
             height: 23px;
         }
 
         .slider input {
-            width: 100%;
+            flex: 1 1 0;
+            width: 80%;
+            min-width: 0;
             height: 23px;
             margin: 0;
             cursor: pointer;
@@ -677,6 +688,7 @@
         }
 
         .value-box {
+            flex: 0 0 36px;
             display: grid;
             height: 25px;
             color: #e7e2ff;
@@ -689,8 +701,9 @@
         }
 
         .text-input {
-            width: 100%;
-            height: 31px;
+            font-size: 12px;
+            width: 90%;
+            height: 24px;
             padding: 0 10px;
             color: var(--text);
             outline: none;
@@ -698,6 +711,7 @@
             border: 1px solid var(--line-strong);
             border-radius: 8px;
             transition: 140ms ease;
+            text-align: center;
         }
 
         .text-input:focus {
@@ -713,7 +727,8 @@
         }
 
         .keybind-button {
-            display: inline-grid;
+            justify-self: right;
+            display: flex;
             min-width: 54px;
             height: 32px;
             padding: 0 8px;
@@ -723,6 +738,14 @@
             border-radius: 8px;
             place-items: center;
             transition: 140ms ease;
+            justify-items: center;
+            text-align: center;
+            align-items: center;
+            flex-direction: column;
+            flex-wrap: nowrap;
+            align-content: center;
+            justify-content: space-evenly;
+            justify-items: right;
         }
 
         .keybind-button:hover {
@@ -742,6 +765,9 @@
             color: #f1ecff;
             font-family: "Cascadia Code", "Consolas", monospace;
             font-size: 9px;
+            font-weight: 650;
+            justify-self: center;
+            justify-self: c;
             font-weight: 650;
         }
 
@@ -794,7 +820,8 @@
             }
 
             .param-row {
-                grid-template-columns: 1fr;
+                flex-direction: column;
+                align-items: stretch;
                 gap: 7px;
             }
 
@@ -811,6 +838,7 @@
                 transition-duration: 0.01ms !important;
             }
         }
+
     </style>
 </head>
 <body>
@@ -895,7 +923,6 @@
                                 <div class="script-row">
                                     <div class="script-main">
                                         <div class="script-name"><strong>_param_test</strong><span>.py</span></div>
-                                        <div class="script-meta"><span class="param-count">5 参数</span></div>
                                     </div>
                                     <div class="script-status"><i></i><span>运行中</span></div>
                                     <label class="switch" aria-label="启用 _param_test">
@@ -912,9 +939,6 @@
                                     <div class="param-row" data-default="2.5" data-param="speed">
                                         <div class="param-info">
                                             <div class="param-name">speed</div>
-                                            <div class="param-meta">
-                                                <span class="type-tag">float</span>0.1 – 5.0 · 步长 0.1
-                                            </div>
                                         </div>
                                         <div class="param-control">
                                             <div class="slider-row">
@@ -931,7 +955,6 @@
                                     <div class="param-row" data-default="true" data-param="enabled">
                                         <div class="param-info">
                                             <div class="param-name">enabled</div>
-                                            <div class="param-meta"><span class="type-tag">bool</span>布尔开关</div>
                                         </div>
                                         <div class="param-control">
                                             <div class="toggle-row">
@@ -946,7 +969,6 @@
                                     <div class="param-row" data-default="default" data-param="name">
                                         <div class="param-info">
                                             <div class="param-name">name</div>
-                                            <div class="param-meta"><span class="type-tag">string</span>最多 32 个字符</div>
                                         </div>
                                         <div class="param-control">
                                             <input class="text-input" type="text" value="default" maxlength="32"
@@ -957,7 +979,6 @@
                                     <div class="param-row" data-default="50" data-param="count">
                                         <div class="param-info">
                                             <div class="param-name">count</div>
-                                            <div class="param-meta"><span class="type-tag">int</span>1 – 100</div>
                                         </div>
                                         <div class="param-control">
                                             <div class="slider-row">
@@ -974,7 +995,6 @@
                                     <div class="param-row" data-default="J" data-param="hotkey">
                                         <div class="param-info">
                                             <div class="param-name">hotkey</div>
-                                            <div class="param-meta"><span class="type-tag">key</span>键盘 / 鼠标绑定</div>
                                         </div>
                                         <div class="param-control">
                                             <button class="keybind-button" type="button"
@@ -990,7 +1010,6 @@
                                 <div class="script-row">
                                     <div class="script-main">
                                         <div class="script-name"><strong>_echo_test</strong><span>.py</span></div>
-                                        <div class="script-meta"><span class="param-count">2 参数</span></div>
                                     </div>
                                     <div class="script-status"><i></i><span>已关闭</span></div>
                                     <label class="switch" aria-label="启用 _echo_test">
@@ -1005,7 +1024,6 @@
                                     <div class="param-row" data-default="true" data-param="verbose">
                                         <div class="param-info">
                                             <div class="param-name">verbose</div>
-                                            <div class="param-meta"><span class="type-tag">bool</span>输出详细日志</div>
                                         </div>
                                         <div class="param-control">
                                             <div class="toggle-row">
@@ -1019,7 +1037,6 @@
                                     <div class="param-row" data-default="1.0" data-param="timeout">
                                         <div class="param-info">
                                             <div class="param-name">timeout</div>
-                                            <div class="param-meta"><span class="type-tag">float</span>0.5 – 5.0</div>
                                         </div>
                                         <div class="param-control">
                                             <div class="slider-row">
@@ -1054,7 +1071,6 @@
                                 <div class="script-row">
                                     <div class="script-main">
                                         <div class="script-name"><strong>target_assist</strong><span>.py</span></div>
-                                        <div class="script-meta"><span class="param-count">3 参数</span></div>
                                     </div>
                                     <div class="script-status"><i></i><span>已关闭</span></div>
                                     <label class="switch" aria-label="启用 target_assist">
@@ -1067,7 +1083,6 @@
                                     <div class="param-row" data-default="4.5" data-param="range">
                                         <div class="param-info">
                                             <div class="param-name">range</div>
-                                            <div class="param-meta"><span class="type-tag">float</span>1.0 – 8.0</div>
                                         </div>
                                         <div class="param-control">
                                             <div class="slider-row">
@@ -1101,7 +1116,6 @@
                                 <div class="script-row">
                                     <div class="script-main">
                                         <div class="script-name"><strong>path_walker</strong><span>.py</span></div>
-                                        <div class="script-meta"><span class="param-count">2 参数</span></div>
                                     </div>
                                     <div class="script-status"><i></i><span>已关闭</span></div>
                                     <label class="switch" aria-label="启用 path_walker">
@@ -1114,7 +1128,6 @@
                                     <div class="param-row" data-default="12" data-param="speed">
                                         <div class="param-info">
                                             <div class="param-name">speed</div>
-                                            <div class="param-meta"><span class="type-tag">int</span>1 – 20</div>
                                         </div>
                                         <div class="param-control">
                                             <div class="slider-row">
@@ -1148,7 +1161,6 @@
                                 <div class="script-row">
                                     <div class="script-main">
                                         <div class="script-name"><strong>inventory_sort</strong><span>.py</span></div>
-                                        <div class="script-meta"><span class="param-count">2 参数</span></div>
                                     </div>
                                     <div class="script-status"><i></i><span>已关闭</span></div>
                                     <label class="switch" aria-label="启用 inventory_sort">
@@ -1161,7 +1173,6 @@
                                     <div class="param-row" data-default="false" data-param="shuffle">
                                         <div class="param-info">
                                             <div class="param-name">shuffle</div>
-                                            <div class="param-meta"><span class="type-tag">bool</span>随机排序</div>
                                         </div>
                                         <div class="param-control">
                                             <div class="toggle-row">

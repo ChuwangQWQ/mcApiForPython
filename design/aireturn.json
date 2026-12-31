@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "changes": [
+    {
+      "op": "patch",
+      "path": "pyscript-fdp-style-mockup.html",
+      "edits": [
+        {
+          "search": "        .slider-row {\n            display: grid;\n            grid-template-columns: 26px minmax(0, 1fr) 36px;\n            align-items: center;\n            gap: 8px;\n        }",
+          "replace": "        .slider-row {\n            display: flex;\n            align-items: center;\n            gap: 8px;\n            width: 100%;\n        }"
+        },
+        {
+          "search": "        .range-limit {\n            color: var(--faint);\n            font-family: \"Cascadia Code\", \"Consolas\", monospace;\n            font-size: 7px;\n            text-align: center;\n        }",
+          "replace": "        .range-limit {\n            flex: 0 0 26px;\n            color: var(--faint);\n            font-family: \"Cascadia Code\", \"Consolas\", monospace;\n            font-size: 7px;\n            text-align: center;\n        }"
+        },
+        {
+          "search": "        .slider {\n            --progress: 45%;\n            display: flex;\n            align-items: center;\n            width: 100%;\n            min-width: 0;\n            height: 23px;\n        }",
+          "replace": "        .slider {\n            --progress: 45%;\n            display: flex;\n            align-items: center;\n            flex: 1 1 auto;\n            width: 100%;\n            min-width: 0;\n            height: 23px;\n        }"
+        },
+        {
+          "search": "        .value-box {\n            display: grid;\n            height: 25px;\n            color: #e7e2ff;\n            font-family: \"Cascadia Code\", \"Consolas\", monospace;\n            font-size: 9px;\n            background: rgba(143, 124, 255, 0.095);\n            border: 1px solid rgba(143, 124, 255, 0.18);\n            border-radius: 7px;\n            place-items: center;\n        }",
+          "replace": "        .value-box {\n            flex: 0 0 36px;\n            display: grid;\n            height: 25px;\n            color: #e7e2ff;\n            font-family: \"Cascadia Code\", \"Consolas\", monospace;\n            font-size: 9px;\n            background: rgba(143, 124, 255, 0.095);\n            border: 1px solid rgba(143, 124, 255, 0.18);\n            border-radius: 7px;\n            place-items: center;\n        }"
+        }
+      ]
+    }
+  ]
+}

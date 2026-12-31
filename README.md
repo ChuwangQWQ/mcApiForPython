@@ -71,22 +71,28 @@ protocol = false
 auto_start_script = ""
 
 [ui]
-panel_max_width = 940
-panel_max_height = 660
-sidebar_width = 188
+panel_max_width = 1320
+panel_max_height = 960
+sidebar_width = 176
 sidebar_width_compact = 150
-card_height = 52
-font_scale = 0.90
+card_height = 48
+font_scale = 1.0
+ui_scale = 1.20
 ```
 
 `auto_start_script` is an optional development hook. Leave it empty normally. The `[ui]`
-values control script menu dimensions, sidebar widths, collapsed card height, and text size.
+values control script menu dimensions, sidebar widths, collapsed card height, text size,
+and the uniform PyCraft UI scale. `ui_scale` accepts `0.60-2.00` and defaults to `1.20`.
 Restart the client after editing them.
 
 `bridge_port` is the preferred localhost port. If it is already occupied by another client,
 PyCraft selects an available port automatically for that instance. Each launched script
 receives its instance's actual port through `PYCRAFT_PORT`, so multiple clients can run side
 by side.
+
+PyCraft's menu uses a physical-pixel design canvas and compensates for Minecraft's GUI Scale.
+Changing the game's Interface Size does not change PyCraft's rendered size or element
+proportions. Use `ui_scale` in the config file when the menu needs to be larger or smaller.
 
 ## Logging
 

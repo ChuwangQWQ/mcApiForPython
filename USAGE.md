@@ -49,16 +49,19 @@ Bridge 首选 `[python] bridge_port = 21217`。如果该端口已被另一个客
 
 ```toml
 [ui]
-panel_max_width = 940
-panel_max_height = 660
-sidebar_width = 188
+panel_max_width = 1320
+panel_max_height = 960
+sidebar_width = 176
 sidebar_width_compact = 150
-card_height = 52
-font_scale = 0.90
+card_height = 48
+font_scale = 1.0
+ui_scale = 1.20
 ```
 
-修改配置后重启客户端生效。`card_height` 范围为 `48–96`，`font_scale` 范围为
-`0.75–1.20`。
+修改配置后重启客户端生效。`card_height` 范围为 `44–96`，`font_scale` 范围为
+`0.75–1.20`，`ui_scale` 范围为 `0.60–2.00`。`ui_scale` 会等比缩放整个 PyCraft
+界面；如果放大后的窗口超出当前物理屏幕，会自动收缩以完整显示。PyCraft UI 按物理像素
+设计，不受 Minecraft“界面尺寸”设置影响。
 
 ```text
 pyscript/

@@ -1,6 +1,6 @@
 [English](README.md) | 简体中文
 
-# PyCraft
+# mcApiForPython
 
 适用于 Minecraft 1.21.11 的 NeoForge 21.11.48 客户端模组。模组通过仅限本机回环地址的
 TCP/NDJSON 连接，在 Minecraft 客户端和本地 Python 脚本之间建立 Bridge。
@@ -68,20 +68,26 @@ protocol = false
 auto_start_script = ""
 
 [ui]
-panel_max_width = 940
-panel_max_height = 660
-sidebar_width = 188
+panel_max_width = 1320
+panel_max_height = 960
+sidebar_width = 176
 sidebar_width_compact = 150
-card_height = 52
-font_scale = 0.90
+card_height = 48
+font_scale = 1.0
+ui_scale = 1.20
 ```
 
 `auto_start_script` 是用于开发测试的可选入口，通常应保持为空。`[ui]` 用于控制脚本菜单
-尺寸、侧栏宽度、折叠卡片高度和文字比例；修改后重启客户端生效。
+尺寸、侧栏宽度、折叠卡片高度和文字比例；修改后重启客户端生效。`ui_scale` 会对整个
+PyCraft 界面进行等比缩放，可取 `0.60–2.00`，默认值为 `1.20`。
 
 `bridge_port` 是首选的本机监听端口。如果端口已经被另一个客户端占用，PyCraft 会自动为当前
 实例选择空闲端口。每个启动的脚本都会通过 `PYCRAFT_PORT` 获取所属实例的实际端口，因此
 多个客户端可以同时运行。
+
+PyCraft 菜单使用屏幕物理像素作为设计坐标，并抵消 Minecraft GUI Scale 的影响。修改游戏
+“界面尺寸”不会改变 PyCraft 的实际显示大小和各元素比例。需要调整菜单大小时，请修改
+配置文件中的 `ui_scale`，不要依赖游戏“界面尺寸”。
 
 ## 日志
 
